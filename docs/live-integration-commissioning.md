@@ -140,7 +140,9 @@ Before a pilot:
 
 ## Confirmed pilot settings
 
-Sender/Reply-To: hello@idsculpture.com. Internal recipients authorized by Josh:
+Sender: a new shared mailbox, requested 30 Nov as checkin@idsculpture.com with no
+members; replies go to it, and no one reads it (hello@ is a distribution group and
+can't send). Internal recipients authorized by Josh:
 jason.macmillan@idsculpture.com and josh.young@idsculpture.com. Existing demo action
 accepts a single server-configured destination per test; it does not accept a
 browser-supplied address or a comma-separated list. Use synthetic pilot records.

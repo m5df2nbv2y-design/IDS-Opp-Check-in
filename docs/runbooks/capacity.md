@@ -28,7 +28,7 @@ So the biggest possible campaign today is **339 emails**.
 
 If the function still runs out of time or crashes, the emails already sent stay sent and nobody gets a second one:
 - Contacts not reached yet: on the campaign page, **Resume unsent invitations**.
-- An email cut off mid-send shows as **unknown** after 15 minutes. Check hello@idsculpture.com's **Sent Items** before you record what happened.
+- An email cut off mid-send shows as **unknown** after 15 minutes. Check the sending mailbox's **Sent Items** (requested: checkin@idsculpture.com; ask IT, since it has no members) before you record what happened.
 
 ## Not measured yet
 

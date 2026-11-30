@@ -34,7 +34,7 @@ export function graphSettings(source: Record<string, string | undefined>) {
     tenantId: value("GRAPH_TENANT_ID") || (BROAD_TENANTS.includes(issuerTenant.toLowerCase()) ? "" : issuerTenant),
     clientId: ownPair ? value("GRAPH_CLIENT_ID") : value("AUTH_MICROSOFT_ENTRA_ID_ID"),
     clientSecret: ownPair ? value("GRAPH_CLIENT_SECRET") : value("AUTH_MICROSOFT_ENTRA_ID_SECRET"),
-    /** The UPN or object id of the mailbox we send as, e.g. hello@idsculpture.com */
+    /** The UPN or object id of the mailbox we send as, e.g. checkin@idsculpture.com */
     senderMailbox: value("GRAPH_SENDER_MAILBOX"),
   };
 }
