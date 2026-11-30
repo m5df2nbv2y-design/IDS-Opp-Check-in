@@ -1,3 +1,4 @@
+import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 import { prisma } from "@/lib/db";
 import { validResponseDate } from "@/lib/client-response";
 import { DraftEmailConflictError, readEmailCopy } from "@/lib/check-in-copy";
@@ -25,6 +26,8 @@ export type SelectionFilters = {
   ownerId?: string;
   /** "all" | "eligible" | "needs_attention" | "selected" */
   status?: string;
+  /** An open stage value (e.g. "PROPOSAL"); anything else shows every stage. */
+  stage?: string;
   /**
    * Salesforce modification window, as yyyy-mm-dd in the display timezone.
    * Boundaries are inclusive whole days — see toDayRange.
@@ -145,6 +148,7 @@ export async function listDraftAccounts(
     where: {
       isOpen: true,
       ...(filters.ownerId ? { internalRepId: filters.ownerId } : {}),
+      ...(OPEN_PIPELINE_STAGES.some((stage) => stage.value === filters.stage) ? { currentStage: filters.stage } : {}),
       ...(filters.status === "eligible" ? { resolutionStatus: "RESOLVED" } : {}),
       ...(filters.status === "needs_attention" ? { resolutionStatus: "UNRESOLVED" } : {}),
       ...(filters.status === "selected" ? { selections: { some: { campaignId } } } : {}),

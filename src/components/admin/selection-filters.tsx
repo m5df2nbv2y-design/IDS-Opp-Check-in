@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 
 type Owner = { id: string; name: string; count: number };
 
@@ -22,7 +23,7 @@ const fieldClass = "h-10 rounded-xl border border-line bg-surface px-3 text-[14p
  */
 export function filterQuery(form: FormData): string {
   const next = new URLSearchParams();
-  for (const key of ["q", "owner", "status", "mfrom", "mto", "sort"]) {
+  for (const key of ["q", "owner", "status", "stage", "mfrom", "mto", "sort"]) {
     const value = String(form.get(key) ?? "").trim();
     if (value && value !== "all") next.set(key, value);
   }
@@ -32,7 +33,7 @@ export function filterQuery(form: FormData): string {
 
 /**
  * Filters live in the URL, so a filtered view is shareable and survives a
- * refresh. Owner and status apply as soon as they are picked; the other
+ * refresh. Owner, status and stage apply as soon as they are picked; the other
  * fields wait for Search (or Enter) (Josh, 2026-11-24). The fields are uncontrolled and the form is keyed on the URL,
  * so each applied search, and Clear filters, starts the fields from the URL.
  */
@@ -45,7 +46,7 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
   const go = (query: string) => startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname));
   // Submits the whole form, so anything already typed applies along with it.
   const applyNow = (event: React.ChangeEvent<HTMLSelectElement>) => event.currentTarget.form?.requestSubmit();
-  const hasFilters = ["q", "status", "owner", "mfrom", "mto", "sort", "munknown"].some((key) => params.get(key));
+  const hasFilters = ["q", "status", "stage", "owner", "mfrom", "mto", "sort", "munknown"].some((key) => params.get(key));
 
   return (
     <form
@@ -79,6 +80,15 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         {STATUS_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
+          </option>
+        ))}
+      </select></label>
+
+      <label className="text-xs font-semibold text-muted">Stage<select name="stage" defaultValue={params.get("stage") ?? "all"} onChange={applyNow} aria-label="Filter by Salesforce stage" className={fieldClass}>
+        <option value="all">All stages</option>
+        {OPEN_PIPELINE_STAGES.map((stage) => (
+          <option key={stage.value} value={stage.value}>
+            {stage.label}
           </option>
         ))}
       </select></label>
