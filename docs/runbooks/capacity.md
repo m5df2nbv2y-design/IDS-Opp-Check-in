@@ -28,11 +28,14 @@ So the biggest possible campaign today is **339 emails**.
 
 If the function still runs out of time or crashes, the emails already sent stay sent and nobody gets a second one:
 - Contacts not reached yet: on the campaign page, **Resume unsent invitations**.
-- An email cut off mid-send shows as **unknown** after 15 minutes. Check the sending mailbox's **Sent Items** (requested: checkin@idsculpture.com; ask IT, since it has no members) before you record what happened.
+- An email cut off mid-send shows as **unknown** after 15 minutes. Check **Sent Items** in checkin@idsculpture.com (Josh has access) before you record what happened.
+
+## Graph send time (measured 30 Nov 2026)
+
+From the audit trail of the first live launches: 1 invitation took about 1.3 s from routing to launch complete, and 4 invitations about 1.7 s, roughly **0.4 s per email**. A full campaign of 339 emails would take about 2½ minutes, well inside the admin pages' 800 s limit.
 
 ## Not measured yet
 
-- **Real Graph send time per email.** Email is still simulated. Note how long the single invitation takes during the internal test send (`graph-email-go-live.md`, step 4).
 - **Salesforce API use.** A catalogue refresh takes about 20 s and uses few API calls. The org's daily allowance was not checked; Salesforce → Setup → System Overview shows it.
 
 ## Dependency review (23 Nov 2026)

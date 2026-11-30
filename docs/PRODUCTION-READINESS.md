@@ -182,8 +182,9 @@ domain (SPF/DKIM/DMARC) and a provider API key.
 a new shared mailbox (requested 30 Nov as `checkin@idsculpture.com`, because
 hello@ is a distribution group and can't send) through the existing sign-in app. Its tenant, client id and
 secret fall back to the sign-in settings, so only `GRAPH_SENDER_MAILBOX` is added
-at go-live (`docs/runbooks/graph-email-go-live.md`). It waits on IT scoping
-Mail.Send to that one mailbox. Production refuses to start with
+at go-live (`docs/runbooks/graph-email-go-live.md`). **Live since 30 Nov 2026:** IT scoped
+Mail.Send to checkin@idsculpture.com, and the internal test and the first client
+beta test were sent. Production refuses to start with
 `EMAIL_PROVIDER=resend` and no `RESEND_API_KEY`.
 
 ---
