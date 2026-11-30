@@ -11,8 +11,8 @@ Turns on real email (Microsoft Graph) in Production. Everything else is already 
 
 - [x] The app supports Graph sending, with three outcomes (sent, failed, unknown) and no automatic re-send of an unknown.
 - [x] Readiness check: Outbox → **Email readiness → Run check**. It sends nothing.
-- [ ] Confirm the sending mailbox. Current plan: `hello@idsculpture.com` as sender and Reply-To, from the confirmed pilot settings in `docs/live-integration-commissioning.md`.
-- [ ] Send IT the request: `docs/runbooks/graph-it-request.md`.
+- [x] Send IT the request: `docs/runbooks/graph-it-request.md` (sent 19 Nov, PlayCore request 74383).
+- [x] Choose the sending mailbox. hello@idsculpture.com is a distribution group, so the app can't send as it (IT, 30 Nov). Josh asked IT for a new **shared mailbox**, requested as `checkin@idsculpture.com` with the display name "ID Sculpture", and **no members** (30 Nov). hello@ stays a distribution group. Use the address IT confirms.
 
 ## 1. IT completes the request
 
@@ -20,6 +20,7 @@ IT confirms:
 1. Mail.Send goes to the **existing sign-in app** (IDS Opportunity Check-In), so its current client secret serves both sign-in and sending (Josh, 19 Nov). One secret means one expiry date for both, so keep it in a calendar.
 2. Mail.Send is granted **only for the sending mailbox**, with Exchange **RBAC for Applications**, and **no tenant-wide Mail.Send consent in Entra**.
 3. `Test-ServicePrincipalAuthorization -Identity <app> -Resource <mailbox>` shows `Application Mail.Send` with **InScope = True** for the sending mailbox, and False for a mailbox it must not use.
+4. The shared mailbox exists, and its final address (requested: `checkin@idsculpture.com`).
 
 ## 2. Add the settings (Production only)
 
@@ -27,10 +28,9 @@ In Vercel, under project `ids-opp-check-in` → Settings → Environment Variabl
 
 | Name | Value |
 |---|---|
-| `GRAPH_SENDER_MAILBOX` | the sending mailbox, e.g. `hello@idsculpture.com` |
-| `EMAIL_REPLY_TO` | the reply address (optional; usually the same mailbox) |
+| `GRAPH_SENDER_MAILBOX` | the shared mailbox IT confirmed (requested: `checkin@idsculpture.com`) |
 
-That is all. Graph reuses the sign-in app, so the tenant, client ID and secret come from the sign-in settings already in Production: `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, and the tenant ID inside `AUTH_MICROSOFT_ENTRA_ID_ISSUER` (`https://login.microsoftonline.com/<tenant id>/v2.0`). Do **not** add `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID` or `GRAPH_CLIENT_SECRET`: a value set there overrides the sign-in value and becomes a second copy to keep in step. If the issuer is the multi-tenant `common` form, it names no tenant, and the readiness check reports `GRAPH_TENANT_ID` missing; set it in that case only.
+That is all. Leave `EMAIL_REPLY_TO` unset, so replies go to the sending mailbox (Josh, 30 Nov; see "Replies and bounces" below). Graph reuses the sign-in app, so the tenant, client ID and secret come from the sign-in settings already in Production: `AUTH_MICROSOFT_ENTRA_ID_ID`, `AUTH_MICROSOFT_ENTRA_ID_SECRET`, and the tenant ID inside `AUTH_MICROSOFT_ENTRA_ID_ISSUER` (`https://login.microsoftonline.com/<tenant id>/v2.0`). Do **not** add `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID` or `GRAPH_CLIENT_SECRET`: a value set there overrides the sign-in value and becomes a second copy to keep in step. If the issuer is the multi-tenant `common` form, it names no tenant, and the readiness check reports `GRAPH_TENANT_ID` missing; set it in that case only.
 
 Leave `EMAIL_PROVIDER=mock` for now. Redeploy Production so the new values load: Deployments → latest → Redeploy.
 
@@ -54,7 +54,8 @@ The synthetic Salesforce opportunity "IDS SYNTHETIC WRITE TEST — 2026-11-04 �
 4. Expected:
    - the campaign page shows the invitation as **Sent**;
    - the email arrives in Josh's inbox from the sending mailbox;
-   - a copy is in that mailbox's **Sent Items**.
+   - a copy is in that mailbox's **Sent Items** (IT or an admin can check, since the mailbox has no members);
+   - the message headers show `spf=pass` and `dkim=pass` (Outlook: open the message → File → Properties, or View message details);
    - note how long the launch took: this is the real per-email time for `docs/runbooks/capacity.md`.
 5. Open the link, complete the check-in without changing the stage (so nothing is written to Salesforce), and confirm that the campaign completes.
 
@@ -76,12 +77,17 @@ Set `EMAIL_PROVIDER=mock` and redeploy Production. Email goes back to simulated 
 
 - Record the result in the vault: a comms report and the changelog.
 - Decide: either keep `EMAIL_PROVIDER=graph` for the customer pilot, or go back to `mock` until the pilot day.
-- Customer pilot: choose a small first set, launch, and watch the campaign page (opens, completions, Salesforce approvals) and the mailbox (non-delivery reports).
+- Customer pilot: choose a small first set, launch, and watch the campaign page (opens, completions, Salesforce approvals).
+
+## Replies and bounces
+
+The sending mailbox is only for the app, and no one needs to read it (Josh, 30 Nov). Check-in answers come through the form and are recorded in the app. The mailbox's inbox collects automatic replies (out of office), the rare customer who replies by email, and **bounces**.
+
+The app never sees a bounce. Graph has no delivery tracking, so an email to a wrong address still shows as **Sent**, and in the app it looks the same as a contact who didn't respond. When a contact never answers, ask IT (or whoever can open the mailbox) to search it for that address before chasing them.
 
 ## Owners to settle before the customer pilot
 
 - Client secret expiry and rotation: who, and the expiry date in a calendar. Sign-in and email share one secret, read from `AUTH_MICROSOFT_ENTRA_ID_SECRET`, so a rotation updates that one value; redeploy, then test sign-in and run the readiness check. (If a `GRAPH_CLIENT_SECRET` was ever set, it overrides the sign-in value: update or delete it in the same redeploy.)
-- Watching the sending mailbox for non-delivery reports.
-- Mailbox access: settled (Josh, 19 Nov). Josh, Jason, Alix and John Thomas have access to hello@idsculpture.com. Sent Items holds the full message, including each recipient's live check-in link, so keep that list short.
+- Mailbox access: settled (Josh, 30 Nov). The shared mailbox has **no members**. Sent Items holds the full message, including each recipient's live check-in link, so anyone who can open the mailbox could open a customer's check-in. Bounces are looked up on demand (above). This replaces the 19 Nov plan to send from hello@idsculpture.com.
 
 References: [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac) · `docs/live-integration-commissioning.md` (Graph outcomes)
