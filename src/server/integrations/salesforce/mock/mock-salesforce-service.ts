@@ -221,6 +221,8 @@ export class MockSalesforceService implements SalesforceService {
     accountExternalId: string;
     name: string;
     siteName: string;
+    siteCity?: string | null;
+    siteState?: string | null;
     amount: number;
     stageName: string;
     closeDate: Date | null;
@@ -241,6 +243,8 @@ export class MockSalesforceService implements SalesforceService {
       // The mock org keeps its own modification stamp, surfaced like the live
       // LastModifiedDate so the dashboard has something real to order by.
       lastModifiedDate: record.lastModifiedAt ?? null,
+      siteCity: record.siteCity ?? null,
+      siteState: record.siteState ?? null,
       url: `${MOCK_INSTANCE_URL}/lightning/r/Opportunity/${record.externalId}/view`,
       ownerExternalId: record.ownerExternalId,
       accountExternalId: record.accountExternalId,

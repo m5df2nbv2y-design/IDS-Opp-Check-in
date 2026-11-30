@@ -29,6 +29,8 @@ export type LossReasonOption = { value: string; label: string };
 export type RecipientOpportunity = {
   id: string;
   projectName: string;
+  /** "City, ST" from Salesforce, or null when neither is set. */
+  location: string | null;
   createdDate: string | null;
   selectedStage: OpportunityStage | null;
   selectedCloseDate: string | null;
@@ -36,6 +38,11 @@ export type RecipientOpportunity = {
   selectedLossReason: string | null;
   comment: string;
 };
+/** "City, ST", either part alone, or null when both are blank. */
+export function formatSiteLocation(city: string | null | undefined, state: string | null | undefined): string | null {
+  return [city, state].map((part) => part?.trim()).filter(Boolean).join(", ") || null;
+}
+
 export function validResponseDate(value: unknown): value is string {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);

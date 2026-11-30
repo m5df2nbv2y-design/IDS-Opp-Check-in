@@ -54,6 +54,9 @@ export type SalesforceOpportunity = {
   stage: OpportunityStage;
   closeDate: Date | null;
   createdDate?: Date | null;
+  /** Site_Location__c ("Site City") and Site_State__c. Null when blank. */
+  siteCity?: string | null;
+  siteState?: string | null;
   /** Salesforce Opportunity.LastModifiedDate. Null when unknown. */
   lastModifiedDate?: Date | null;
   url: string;
