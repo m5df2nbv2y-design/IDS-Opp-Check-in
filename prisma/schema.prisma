@@ -103,6 +103,9 @@ model Opportunity {
   salesforceUrl   String
   closeDate       DateTime?
   /// Original Salesforce CreatedDate, never the local cache timestamp.
+  /// Salesforce Site_Location__c ("Site City") and Site_State__c: where the project is.
+  siteCity            String?
+  siteState           String?
   salesforceCreatedAt DateTime?
   /// Salesforce Opportunity.LastModifiedDate. Distinct from lastSyncedAt (our
   /// import time) and updatedAt (our row's write time). Null when the source
@@ -490,6 +493,8 @@ model MockSalesforceOpportunity {
   name              String
   /// End customer / project site.
   siteName          String
+  siteCity          String?
+  siteState         String?
   amount            Float
   stageName         String
   closeDate         DateTime?

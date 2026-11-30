@@ -72,7 +72,7 @@ export default async function CheckInPage({ params }: PageProps<"/checkin/[token
   const lossReasons = await getSalesforceService().getLossReasonOptions?.().catch(() => []) ?? [];
   // Explicit allowlist: current stage and opportunity value never reach client props.
   const items = session.items.map((item) => ({
-    id: item.id, projectName: item.projectName, createdDate: item.createdDate ?? null,
+    id: item.id, projectName: item.projectName, location: item.location ?? null, createdDate: item.createdDate ?? null,
     selectedStage: item.selectedStage, selectedCloseDate: item.selectedCloseDate,
     currentCloseDate: item.currentCloseDate, selectedLossReason: item.selectedLossReason ?? null,
     comment: item.comment,

@@ -14,6 +14,7 @@ export const PREVIEW_ITEMS: RecipientOpportunity[] = [
   {
     id: "fictional-meadow",
     projectName: "Meadow View Playground",
+    location: "Boulder, CO",
     createdDate: "2026-02-11",
     selectedStage: null,
     selectedCloseDate: null,
@@ -24,6 +25,7 @@ export const PREVIEW_ITEMS: RecipientOpportunity[] = [
   {
     id: "fictional-river",
     projectName: "River Trail Climbing Area",
+    location: null,
     createdDate: null,
     selectedStage: null,
     selectedCloseDate: null,

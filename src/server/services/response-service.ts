@@ -1,5 +1,5 @@
 import { getSalesforceService } from "@/server/integrations/salesforce";
-import { validResponseDate } from "@/lib/client-response";
+import { formatSiteLocation, validResponseDate } from "@/lib/client-response";
 import { prisma } from "@/lib/db";
 import { hashToken } from "@/lib/tokens";
 import { isClosedStage, isOpportunityStage, stageLabel, type OpportunityStage } from "@/lib/stages";
@@ -25,6 +25,7 @@ export type CheckInSessionItem = {
   comment: string;
   submitted: boolean;
   createdDate?: string | null;
+  location?: string | null;
   selectedLossReason?: string | null;
 };
 
@@ -56,7 +57,7 @@ export async function resolveCheckInToken(token: string): Promise<ResolveResult>
     include: {
       contact: { include: { account: true } },
       campaign: true,
-      items: { orderBy: { position: "asc" }, include: { opportunity: { select: { salesforceCreatedAt: true } } } },
+      items: { orderBy: { position: "asc" }, include: { opportunity: { select: { salesforceCreatedAt: true, siteCity: true, siteState: true } } } },
     },
   });
 
@@ -77,6 +78,7 @@ export async function resolveCheckInToken(token: string): Promise<ResolveResult>
       items: recipient.items.map((item) => ({
         id: item.id,
         createdDate: item.opportunity.salesforceCreatedAt?.toISOString().slice(0, 10) ?? null,
+        location: formatSiteLocation(item.opportunity.siteCity, item.opportunity.siteState),
         selectedLossReason: item.lossReason,
         customerName: item.customerName,
         projectName: item.projectName ?? item.opportunityName,

@@ -272,6 +272,7 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
       {preview ? <p className="mb-5 text-sm text-white/85">Fictional preview · nothing is saved</p> : null}
       <article key={item.id} className="ids-recipient-panel p-5 sm:p-7">
         <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-ink">{item.projectName}</h1>
+        {item.location ? <p className="mt-1 text-base font-medium text-body">{item.location}</p> : null}
         <p className="mt-2 text-sm text-muted">Opportunity created {item.createdDate ? formatShortDate(item.createdDate) : "— date unavailable"}</p>
         <fieldset disabled={busy} className="mt-8">
           <legend className="text-lg font-semibold text-ink">What is the current status?</legend>
