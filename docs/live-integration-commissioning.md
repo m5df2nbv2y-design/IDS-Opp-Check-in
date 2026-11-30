@@ -140,8 +140,8 @@ Before a pilot:
 
 ## Confirmed pilot settings
 
-Sender: a new shared mailbox, requested 30 Nov as checkin@idsculpture.com with no
-members; replies go to it, and no one reads it (hello@ is a distribution group and
+Sender: the shared mailbox checkin@idsculpture.com (live 30 Nov; Josh has access);
+replies go to it (hello@ is a distribution group and
 can't send). Internal recipients authorized by Josh:
 jason.macmillan@idsculpture.com and josh.young@idsculpture.com. Existing demo action
 accepts a single server-configured destination per test; it does not accept a

@@ -2,6 +2,8 @@
 
 Turns on real email (Microsoft Graph) in Production. Everything else is already live. Salesforce writes were commissioned on 19 Nov 2026.
 
+> **Done 30 Nov 2026.** Email is live in Production: sender checkin@idsculpture.com, readiness check passed, internal test to Josh passed (2:30 PM MT), and the first client beta test went out at 2:47 PM MT (4 contacts at A to Z Recreation, 21 opportunities, all sent). `EMAIL_PROVIDER` is now two settings: `graph` for Production and the old value for Preview, which must never send real email. Keep this runbook for re-commissioning or a rollback.
+
 **Owner:** Josh (sole approver). **Time:** about 30 minutes, plus up to 2 hours if IT has just changed permissions (Exchange caches them).
 **Never:** put `GRAPH_*` or other email values in Preview or Development, in chat, or in any doc. Production only.
 
@@ -54,7 +56,7 @@ The synthetic Salesforce opportunity "IDS SYNTHETIC WRITE TEST — 2026-11-04 �
 4. Expected:
    - the campaign page shows the invitation as **Sent**;
    - the email arrives in Josh's inbox from the sending mailbox;
-   - a copy is in that mailbox's **Sent Items** (IT or an admin can check, since the mailbox has no members);
+   - a copy is in that mailbox's **Sent Items** (Josh has access);
    - the message headers show `spf=pass` and `dkim=pass` (Outlook: open the message → File → Properties, or View message details);
    - note how long the launch took: this is the real per-email time for `docs/runbooks/capacity.md`.
 5. Open the link, complete the check-in without changing the stage (so nothing is written to Salesforce), and confirm that the campaign completes.
@@ -83,11 +85,11 @@ Set `EMAIL_PROVIDER=mock` and redeploy Production. Email goes back to simulated 
 
 The sending mailbox is only for the app, and no one needs to read it (Josh, 30 Nov). Check-in answers come through the form and are recorded in the app. The mailbox's inbox collects automatic replies (out of office), the rare customer who replies by email, and **bounces**.
 
-The app never sees a bounce. Graph has no delivery tracking, so an email to a wrong address still shows as **Sent**, and in the app it looks the same as a contact who didn't respond. When a contact never answers, ask IT (or whoever can open the mailbox) to search it for that address before chasing them.
+The app never sees a bounce. Graph has no delivery tracking, so an email to a wrong address still shows as **Sent**, and in the app it looks the same as a contact who didn't respond. When a contact never answers, search it (Josh has access) for that address before chasing them.
 
 ## Owners to settle before the customer pilot
 
 - Client secret expiry and rotation: who, and the expiry date in a calendar. Sign-in and email share one secret, read from `AUTH_MICROSOFT_ENTRA_ID_SECRET`, so a rotation updates that one value; redeploy, then test sign-in and run the readiness check. (If a `GRAPH_CLIENT_SECRET` was ever set, it overrides the sign-in value: update or delete it in the same redeploy.)
-- Mailbox access: settled (Josh, 30 Nov). The shared mailbox has **no members**. Sent Items holds the full message, including each recipient's live check-in link, so anyone who can open the mailbox could open a customer's check-in. Bounces are looked up on demand (above). This replaces the 19 Nov plan to send from hello@idsculpture.com.
+- Mailbox access: settled (30 Nov). IT gave **Josh only** access to the shared mailbox; keep it that way. Sent Items holds the full message, including each recipient's live check-in link, so anyone who can open the mailbox could open a customer's check-in. Josh can look up bounces himself (above). This replaces the 19 Nov plan to send from hello@idsculpture.com.
 
 References: [RBAC for Applications](https://learn.microsoft.com/en-us/exchange/permissions-exo/application-rbac) · `docs/live-integration-commissioning.md` (Graph outcomes)
