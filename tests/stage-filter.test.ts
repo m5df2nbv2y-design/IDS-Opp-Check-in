@@ -7,8 +7,8 @@ import { resetDatabase } from "./fixtures";
 
 /** Filter the dashboard by Salesforce stage (Josh, 2026-11-30). */
 
-async function stages(campaignId: string, stage?: string) {
-  const groups = await listDraftAccounts(campaignId, { stage });
+async function stages(campaignId: string, chosen?: string[]) {
+  const groups = await listDraftAccounts(campaignId, { stages: chosen });
   return groups.flatMap((group) => group.opportunities.map((row) => row.currentStage));
 }
 
@@ -25,7 +25,7 @@ describe("stage filter", () => {
   });
 
   it("shows only opportunities at the chosen stage", async () => {
-    const shown = await stages(campaignId, "SPECIFIED");
+    const shown = await stages(campaignId, ["SPECIFIED"]);
     expect(shown.length).toBeGreaterThan(0);
     expect(new Set(shown)).toEqual(new Set(["SPECIFIED"]));
   });
@@ -33,13 +33,20 @@ describe("stage filter", () => {
   it("shows every stage when none is chosen, or the value is not an open stage", async () => {
     const all = await stages(campaignId);
     expect(new Set(all).size).toBeGreaterThan(1);
-    expect(await stages(campaignId, "CLOSED_WON")).toEqual(all);
+    expect(await stages(campaignId, ["CLOSED_WON"])).toEqual(all);
+    expect(await stages(campaignId, [])).toEqual(all);
   });
 
-  it("is written to the URL by the filter form", () => {
+  it("shows several stages at once (Josh, 2026-11-30)", async () => {
+    const shown = await stages(campaignId, ["SPECIFIED", "NEGOTIATION", "CLOSED_WON"]);
+    expect(new Set(shown)).toEqual(new Set(["SPECIFIED", "NEGOTIATION"]));
+  });
+
+  it("is written to the URL by the filter form, one entry per ticked stage", () => {
     const data = new FormData();
-    data.set("stage", "PROPOSAL");
+    data.append("stage", "PROPOSAL");
+    data.append("stage", "SPECIFIED");
     data.set("munknown", "on");
-    expect(filterQuery(data)).toBe("stage=PROPOSAL");
+    expect(filterQuery(data)).toBe("stage=PROPOSAL&stage=SPECIFIED");
   });
 });

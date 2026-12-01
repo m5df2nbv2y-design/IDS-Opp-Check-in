@@ -23,10 +23,11 @@ const fieldClass = "h-10 rounded-xl border border-line bg-surface px-3 text-[14p
  */
 export function filterQuery(form: FormData): string {
   const next = new URLSearchParams();
-  for (const key of ["q", "owner", "status", "stage", "mfrom", "mto", "sort"]) {
+  for (const key of ["q", "owner", "status", "mfrom", "mto", "sort"]) {
     const value = String(form.get(key) ?? "").trim();
     if (value && value !== "all") next.set(key, value);
   }
+  for (const stage of form.getAll("stage")) next.append("stage", String(stage));
   if (!form.get("munknown")) next.set("munknown", "0");
   return next.toString();
 }
@@ -45,7 +46,8 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
 
   const go = (query: string) => startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname));
   // Submits the whole form, so anything already typed applies along with it.
-  const applyNow = (event: React.ChangeEvent<HTMLSelectElement>) => event.currentTarget.form?.requestSubmit();
+  const applyNow = (event: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => event.currentTarget.form?.requestSubmit();
+  const chosenStages = params.getAll("stage");
   const hasFilters = ["q", "status", "stage", "owner", "mfrom", "mto", "sort", "munknown"].some((key) => params.get(key));
 
   return (
@@ -84,14 +86,25 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         ))}
       </select></label>
 
-      <label className="text-xs font-semibold text-muted">Stage<select name="stage" defaultValue={params.get("stage") ?? "all"} onChange={applyNow} aria-label="Filter by Salesforce stage" className={fieldClass}>
-        <option value="all">All stages</option>
-        {OPEN_PIPELINE_STAGES.map((stage) => (
-          <option key={stage.value} value={stage.value}>
-            {stage.label}
-          </option>
-        ))}
-      </select></label>
+      {/* Any number of stages; none ticked means every stage (Josh, 2026-11-30). */}
+      <fieldset className="text-xs font-semibold text-muted">
+        <legend>Stage</legend>
+        <div className="flex h-10 flex-wrap items-center gap-1.5">
+          {OPEN_PIPELINE_STAGES.map((stage) => (
+            <label key={stage.value} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-medium text-ink has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+              <input
+                type="checkbox"
+                name="stage"
+                value={stage.value}
+                defaultChecked={chosenStages.includes(stage.value)}
+                onChange={applyNow}
+                className="size-3.5 accent-[var(--color-brand)]"
+              />
+              {stage.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {/*
         Salesforce modification window and ordering.
