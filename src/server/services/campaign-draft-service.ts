@@ -26,8 +26,8 @@ export type SelectionFilters = {
   ownerId?: string;
   /** "all" | "eligible" | "needs_attention" | "selected" */
   status?: string;
-  /** An open stage value (e.g. "PROPOSAL"); anything else shows every stage. */
-  stage?: string;
+  /** Open stage values (e.g. "PROPOSAL"); none, or none valid, shows every stage. */
+  stages?: string[];
   /**
    * Salesforce modification window, as yyyy-mm-dd in the display timezone.
    * Boundaries are inclusive whole days — see toDayRange.
@@ -143,12 +143,13 @@ export async function listDraftAccounts(
   filters: SelectionFilters = {},
 ): Promise<DraftAccountGroup[]> {
   const search = filters.search?.trim();
+  const stages = (filters.stages ?? []).filter((value) => OPEN_PIPELINE_STAGES.some((stage) => stage.value === value));
 
   const opportunities = await prisma.opportunity.findMany({
     where: {
       isOpen: true,
       ...(filters.ownerId ? { internalRepId: filters.ownerId } : {}),
-      ...(OPEN_PIPELINE_STAGES.some((stage) => stage.value === filters.stage) ? { currentStage: filters.stage } : {}),
+      ...(stages.length ? { currentStage: { in: stages } } : {}),
       ...(filters.status === "eligible" ? { resolutionStatus: "RESOLVED" } : {}),
       ...(filters.status === "needs_attention" ? { resolutionStatus: "UNRESOLVED" } : {}),
       ...(filters.status === "selected" ? { selections: { some: { campaignId } } } : {}),

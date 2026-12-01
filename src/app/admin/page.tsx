@@ -42,7 +42,7 @@ export default async function AdminDashboardPage({
     search: typeof params.q === "string" ? params.q : undefined,
     ownerId: typeof params.owner === "string" ? params.owner : undefined,
     status: typeof params.status === "string" ? params.status : undefined,
-    stage: typeof params.stage === "string" ? params.stage : undefined,
+    stages: [params.stage ?? []].flat(),
     modifiedFrom: typeof params.mfrom === "string" ? params.mfrom : undefined,
     modifiedTo: typeof params.mto === "string" ? params.mto : undefined,
     // Absent means include unknown dates; only an explicit "0" excludes them.
@@ -68,7 +68,7 @@ export default async function AdminDashboardPage({
   const shownOpportunities = accounts.reduce((sum, a) => sum + a.opportunities.length, 0);
   const shownSendable = accounts.reduce((sum, a) => sum + a.selectableCount, 0);
   const shownNeedsAttention = accounts.reduce((sum, a) => sum + a.needsAttentionCount, 0);
-  const filtered = Boolean(filters.search || filters.ownerId || filters.status || filters.stage || filters.modifiedFrom || filters.modifiedTo);
+  const filtered = Boolean(filters.search || filters.ownerId || filters.status || filters.stages.length || filters.modifiedFrom || filters.modifiedTo);
 
   const signalItems: SignalListItem[] = await Promise.all(
     signals.slice(0, 5).map(async (signal) => ({
@@ -102,7 +102,7 @@ export default async function AdminDashboardPage({
     const query = new URLSearchParams();
     if (filters.search) query.set("q", filters.search);
     if (filters.ownerId) query.set("owner", filters.ownerId);
-    if (filters.stage) query.set("stage", filters.stage);
+    for (const stage of filters.stages) query.append("stage", stage);
     if (status) query.set("status", status);
     return `/admin?${query.toString()}`;
   }
