@@ -39,6 +39,10 @@ export const RESOLUTION_REASONS = {
   PRIMARY_CONTACT_NO_EMAIL: "PRIMARY_CONTACT_NO_EMAIL",
   /** The role points at a contact that is not in the catalog (deleted, or not visible). */
   PRIMARY_CONTACT_NOT_FOUND: "PRIMARY_CONTACT_NOT_FOUND",
+  /** Resolved: the agency asked for everything to go to one principal. */
+  AGENCY_PRINCIPAL: "AGENCY_PRINCIPAL",
+  /** The agency's principal is missing or has no email; held back, never routed to the primary contacts. */
+  PRINCIPAL_UNAVAILABLE: "PRINCIPAL_UNAVAILABLE",
 } as const;
 
 export type ResolutionReason = (typeof RESOLUTION_REASONS)[keyof typeof RESOLUTION_REASONS];
@@ -48,13 +52,15 @@ export const RESOLUTION_REASON_LABELS: Record<ResolutionReason, string> = {
   NO_PRIMARY_CONTACT_ROLE: "No primary contact role set on the opportunity",
   PRIMARY_CONTACT_NO_EMAIL: "Primary contact has no email address",
   PRIMARY_CONTACT_NOT_FOUND: "Primary contact record could not be found",
+  AGENCY_PRINCIPAL: "Agency principal (entered on the Outbox)",
+  PRINCIPAL_UNAVAILABLE: "Agency principal has no usable email address",
 };
 
 export type Resolution =
   | {
       status: "RESOLVED";
       contactExternalId: string;
-      reason: typeof RESOLUTION_REASONS.PRIMARY_CONTACT_ROLE;
+      reason: typeof RESOLUTION_REASONS.PRIMARY_CONTACT_ROLE | typeof RESOLUTION_REASONS.AGENCY_PRINCIPAL;
     }
   | {
       status: "UNRESOLVED";
@@ -69,8 +75,25 @@ export function resolveRecipient(input: {
   /** Contacts keyed by Salesforce Contact Id. Must include contacts with no
    *  email, so "no email" can be distinguished from "not found". */
   contactsById: Map<string, SalesforceContact>;
+  /** The agency's principal, when it asked for one person instead of each primary contact. */
+  principalExternalId?: string | null;
 }): Resolution {
   const { opportunity, contactsById } = input;
+
+  // An explicit admin choice for the whole agency, recorded in the audit trail.
+  // If the principal can't be emailed the agency is held back: falling back to
+  // the primary contacts would email exactly the people the agency asked us not to.
+  if (input.principalExternalId) {
+    const principal = contactsById.get(input.principalExternalId);
+    if (!principal?.email?.trim()) {
+      return {
+        status: "UNRESOLVED",
+        reason: RESOLUTION_REASONS.PRINCIPAL_UNAVAILABLE,
+        warning: "This agency's principal has no usable email address. Enter it again on the Outbox, or switch back to primary contacts.",
+      };
+    }
+    return { status: "RESOLVED", contactExternalId: principal.externalId, reason: RESOLUTION_REASONS.AGENCY_PRINCIPAL };
+  }
 
   if (!opportunity.primaryContactExternalId) {
     return {
@@ -123,12 +146,14 @@ export type ResolutionSummary = {
 export function resolveRecipients(input: {
   opportunities: SalesforceOpportunity[];
   contacts: SalesforceContact[];
+  /** Account external id → its principal's contact external id. */
+  principalByAccount?: Map<string, string>;
 }): ResolutionSummary {
   const contactsById = new Map(input.contacts.map((contact) => [contact.externalId, contact]));
 
   const results = input.opportunities.map((opportunity) => ({
     opportunity,
-    resolution: resolveRecipient({ opportunity, contactsById }),
+    resolution: resolveRecipient({ opportunity, contactsById, principalExternalId: input.principalByAccount?.get(opportunity.accountExternalId) }),
   }));
 
   const unresolvedByReason = {
@@ -136,6 +161,8 @@ export function resolveRecipients(input: {
     NO_PRIMARY_CONTACT_ROLE: 0,
     PRIMARY_CONTACT_NO_EMAIL: 0,
     PRIMARY_CONTACT_NOT_FOUND: 0,
+    AGENCY_PRINCIPAL: 0,
+    PRINCIPAL_UNAVAILABLE: 0,
   } as Record<ResolutionReason, number>;
 
   for (const { resolution } of results) {

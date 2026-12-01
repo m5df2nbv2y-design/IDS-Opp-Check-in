@@ -103,7 +103,18 @@ export async function refreshCatalogFromSalesforce(
     ownerExternalIds: activeReps.map((rep) => rep.externalId),
   });
 
-  const resolution = resolveRecipients({ opportunities, contacts: canonical });
+  // Agency principals are typed on the Outbox and stored locally, so they are
+  // added to the Salesforce contacts the resolution rule can route to.
+  const principals = await prisma.account.findMany({
+    where: { principalContactId: { not: null } },
+    select: { externalId: true, principalContact: { select: { externalId: true, name: true, email: true, active: true } } },
+  });
+  const principalByAccount = new Map(principals.flatMap((a) => (a.principalContact ? [[a.externalId, a.principalContact.externalId] as const] : [])));
+  const principalContacts = principals.flatMap((a) => (a.principalContact
+    ? [{ ...a.principalContact, accountExternalId: a.externalId, isPrimary: false, email: a.principalContact.active ? a.principalContact.email : "" }]
+    : []));
+
+  const resolution = resolveRecipients({ opportunities, contacts: [...canonical, ...principalContacts], principalByAccount });
 
   const storedReps = await prisma.salesRep.findMany({ select: { id: true, externalId: true, name: true } });
   const repIdByExternalId = new Map(storedReps.map((rep) => [rep.externalId, rep.id]));

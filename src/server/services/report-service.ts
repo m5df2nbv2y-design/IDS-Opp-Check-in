@@ -110,6 +110,8 @@ const SHORT_REASONS: Record<ResolutionReason, string> = {
   [RESOLUTION_REASONS.NO_PRIMARY_CONTACT_ROLE]: "No contact role",
   [RESOLUTION_REASONS.PRIMARY_CONTACT_NO_EMAIL]: "Contact has no email",
   [RESOLUTION_REASONS.PRIMARY_CONTACT_NOT_FOUND]: "Contact not found",
+  [RESOLUTION_REASONS.AGENCY_PRINCIPAL]: "Resolved (principal)",
+  [RESOLUTION_REASONS.PRINCIPAL_UNAVAILABLE]: "Principal has no email",
 };
 
 /**

@@ -397,6 +397,7 @@ export const DRIFT_REASONS = {
   NO_PRIMARY_CONTACT_ROLE: "NO_PRIMARY_CONTACT_ROLE",
   PRIMARY_CONTACT_NO_EMAIL: "PRIMARY_CONTACT_NO_EMAIL",
   PRIMARY_CONTACT_NOT_FOUND: "PRIMARY_CONTACT_NOT_FOUND",
+  PRINCIPAL_UNAVAILABLE: "PRINCIPAL_UNAVAILABLE",
 } as const;
 
 export type DriftReason = (typeof DRIFT_REASONS)[keyof typeof DRIFT_REASONS];
@@ -406,6 +407,7 @@ export const DRIFT_REASON_LABELS: Record<DriftReason, string> = {
   NO_PRIMARY_CONTACT_ROLE: "Primary contact role removed since it was selected",
   PRIMARY_CONTACT_NO_EMAIL: "Primary contact no longer has an email address",
   PRIMARY_CONTACT_NOT_FOUND: "Primary contact record can no longer be read",
+  PRINCIPAL_UNAVAILABLE: "The agency's principal is missing or has no email address",
 };
 
 export type DriftedSelection = {
@@ -456,7 +458,9 @@ export async function validateSelection(campaignId: string): Promise<ValidatedSe
           ? DRIFT_REASONS.PRIMARY_CONTACT_NO_EMAIL
           : opportunity.resolutionReason === DRIFT_REASONS.PRIMARY_CONTACT_NOT_FOUND
             ? DRIFT_REASONS.PRIMARY_CONTACT_NOT_FOUND
-            : DRIFT_REASONS.NO_PRIMARY_CONTACT_ROLE;
+            : opportunity.resolutionReason === DRIFT_REASONS.PRINCIPAL_UNAVAILABLE
+              ? DRIFT_REASONS.PRINCIPAL_UNAVAILABLE
+              : DRIFT_REASONS.NO_PRIMARY_CONTACT_ROLE;
       drifted.push({ ...base, reason });
       continue;
     }
