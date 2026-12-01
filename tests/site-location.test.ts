@@ -19,6 +19,7 @@ vi.mock("@/server/integrations/salesforce/live/auth", () => ({
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 describe("formatSiteLocation", () => {
@@ -31,21 +32,43 @@ describe("formatSiteLocation", () => {
 });
 
 describe("live Salesforce site location", () => {
-  it("asks for Site_Location__c and Site_State__c and maps them", async () => {
+  const row = {
+    Id: "006-site", Name: "Synthetic Park", Amount: 100, StageName: "Proposal", CloseDate: null,
+    OwnerId: "005-owner", AccountId: "001-account", Account: { Name: "Synthetic Account" },
+    Site_Location__c: "Boise", Site_State__c: "ID",
+  };
+  function fakeSalesforce(describedFields: string[] | "fail") {
+    return vi.fn(async (url: string) => {
+      if (String(url).endsWith("/sobjects/Opportunity/describe")) {
+        if (describedFields === "fail") return new Response("{}", { status: 400 });
+        return new Response(JSON.stringify({ fields: describedFields.map((name) => ({ name })) }));
+      }
+      return new Response(JSON.stringify({ records: [row], done: true }));
+    });
+  }
+  const soqlOf = (fetchMock: ReturnType<typeof fakeSalesforce>) =>
+    decodeURIComponent(String(fetchMock.mock.calls.find(([url]) => String(url).includes("/query"))![0]));
+
+  it("asks for Site_Location__c and Site_State__c when Salesforce shows them, and maps them", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      records: [{
-        Id: "006-site", Name: "Synthetic Park", Amount: 100, StageName: "Proposal", CloseDate: null,
-        OwnerId: "005-owner", AccountId: "001-account", Account: { Name: "Synthetic Account" },
-        Site_Location__c: "Boise", Site_State__c: "ID",
-      }],
-      done: true,
-    })));
+    const fetchMock = fakeSalesforce(["Id", "Name", "Site_Location__c", "Site_State__c"]);
     vi.stubGlobal("fetch", fetchMock);
 
     const [opportunity] = await new LiveSalesforceService().getOpenOpportunities();
-    expect(decodeURIComponent(String(fetchMock.mock.calls[0][0]))).toMatch(/Site_Location__c, Site_State__c/);
+    expect(soqlOf(fetchMock)).toMatch(/Site_Location__c, Site_State__c/);
     expect(opportunity).toMatchObject({ siteCity: "Boise", siteState: "ID" });
+  });
+
+  it("leaves hidden fields out of the query instead of failing the refresh", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const described of [["Id", "Site_State__c"], "fail"] as const) {
+      const fetchMock = fakeSalesforce(described === "fail" ? "fail" : [...described]);
+      vi.stubGlobal("fetch", fetchMock);
+      const opportunities = await new LiveSalesforceService().getOpenOpportunities();
+      expect(opportunities).toHaveLength(1);
+      expect(soqlOf(fetchMock)).not.toMatch(/Site_Location__c/);
+    }
   });
 });
 

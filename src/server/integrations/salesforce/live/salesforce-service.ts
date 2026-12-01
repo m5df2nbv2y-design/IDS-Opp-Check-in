@@ -112,9 +112,15 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * There is no partner-account lookup and no custom check-in contact field —
  * standard AccountId and OpportunityContactRole are the real model.
  */
+/**
+ * Site_Location__c ("Site City") and Site_State__c (Josh, 2026-11-30). Salesforce
+ * rejects the whole query if a named field is hidden from the integration user,
+ * so they are asked for only when the Opportunity describe shows them.
+ */
+const SITE_FIELDS = ["Site_Location__c", "Site_State__c"] as const;
+
 const OPEN_OPPORTUNITY_SOQL = `
   SELECT Id, Name, Amount, StageName, CloseDate, CreatedDate, LastModifiedDate, OwnerId,
-         Site_Location__c, Site_State__c,
          AccountId, Account.Name,
          (SELECT ContactId FROM OpportunityContactRoles WHERE IsPrimary = true)
   FROM Opportunity
@@ -218,7 +224,7 @@ export class LiveSalesforceService implements SalesforceService {
   async getOpenOpportunities(options?: {
     ownerExternalIds?: string[];
   }): Promise<SalesforceOpportunity[]> {
-    let soql = OPEN_OPPORTUNITY_SOQL;
+    let soql = await this.withSiteFields(OPEN_OPPORTUNITY_SOQL);
     if (options?.ownerExternalIds?.length) {
       soql += ` AND OwnerId IN (${options.ownerExternalIds.map((id) => `'${escapeSoql(id)}'`).join(",")})`;
     }
@@ -236,9 +242,28 @@ export class LiveSalesforceService implements SalesforceService {
     });
   }
 
+  /** Adds the site fields the integration user can see. A failed describe adds none. */
+  private async withSiteFields(soql: string): Promise<string> {
+    let visible: string[] = [];
+    try {
+      const response = await this.readWithRetry(
+        (auth) => `${auth.instanceUrl}/services/data/${API_VERSION}/sobjects/Opportunity/describe`,
+      );
+      const described = (await response.json()) as { fields?: { name: string }[] };
+      const names = new Set(described.fields?.map((field) => field.name));
+      visible = SITE_FIELDS.filter((name) => names.has(name));
+    } catch {
+      // Leave the location out rather than fail the whole refresh.
+    }
+    if (visible.length < SITE_FIELDS.length) {
+      console.warn(`[salesforce] site location fields not visible: ${SITE_FIELDS.filter((name) => !visible.includes(name)).join(", ")}`);
+    }
+    return visible.length ? soql.replace("AccountId, Account.Name,", `${visible.join(", ")}, AccountId, Account.Name,`) : soql;
+  }
+
   async getOpportunity(externalId: string): Promise<SalesforceOpportunity | null> {
     const rows = await this.query<SalesforceOpportunityRow>(
-      `${OPEN_OPPORTUNITY_SOQL.replace("WHERE IsClosed = false", "WHERE")} Id = '${escapeSoql(externalId)}'`,
+      `${(await this.withSiteFields(OPEN_OPPORTUNITY_SOQL)).replace("WHERE IsClosed = false", "WHERE")} Id = '${escapeSoql(externalId)}'`,
     );
     const row = rows[0];
     return row ? this.toDomain(row) : null;
