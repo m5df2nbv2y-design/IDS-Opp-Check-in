@@ -7,13 +7,15 @@ import { GraphEmailService, type GraphReadiness } from "@/server/integrations/em
 import { getOrCreateDraft, getDraftSummary } from "@/server/services/campaign-draft-service";
 import { requireAdminActor } from "@/server/auth/require-admin";
 import { EmailComposer } from "@/components/admin/email-composer";
+import { AgencyRecipientsPanel } from "@/components/admin/agency-recipients";
+import { listAgencyRecipients } from "@/server/services/agency-principal-service";
 import { ButtonLink } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
 export default async function OutboxPage({ searchParams }: PageProps<"/admin/outbox">) {
   const draft = await getOrCreateDraft(await requireAdminActor());
-  const summary = await getDraftSummary(draft.id);
+  const [summary, agencies] = await Promise.all([getDraftSummary(draft.id), listAgencyRecipients(draft.id)]);
   const emails = await prisma.emailMessage.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,
@@ -48,6 +50,8 @@ export default async function OutboxPage({ searchParams }: PageProps<"/admin/out
           <p className="text-[13px] text-muted">The check sends no email. It confirms the GRAPH_* settings, the app token and the Mail.Send permission.</p>
         )}
       </Card>
+
+      <AgencyRecipientsPanel agencies={agencies} />
 
       <EmailComposer key={draft.id} campaignId={draft.id} initial={draft} selectedCount={summary.selectedOpportunities} />
       <ButtonLink href="/admin/recipient-preview" variant="secondary">Preview what recipients see →</ButtonLink>

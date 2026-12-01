@@ -161,7 +161,7 @@ function OpportunityRow({ row }: { row: DraftOpportunityRow }) {
 
         {row.selectable ? (
           <div className="mt-1.5 text-[13px]">
-            <span className="text-muted">Primary contact: </span>
+            <span className="text-muted">{row.resolutionReason === "AGENCY_PRINCIPAL" ? "Agency principal: " : "Primary contact: "}</span>
             <span className="font-medium text-ink">{row.contactName}</span>
             <span className="text-muted"> — {row.contactEmail}</span>
           </div>
@@ -169,7 +169,9 @@ function OpportunityRow({ row }: { row: DraftOpportunityRow }) {
           <div className="mt-1.5 text-[13px] font-medium text-danger">
             Needs attention — {row.resolutionReason === "PRIMARY_CONTACT_NO_EMAIL"
               ? "primary contact has no email address"
-              : "no primary contact role set on the opportunity"}
+              : row.resolutionReason === "PRINCIPAL_UNAVAILABLE"
+                ? "the agency's principal has no email address (re-enter it on the Outbox)"
+                : "no primary contact role set on the opportunity"}
           </div>
         )}
       </div>

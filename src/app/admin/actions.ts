@@ -19,6 +19,7 @@ import {
 import { syncCampaignResponses, retryFailedSyncs } from "@/server/services/sync-service";
 import { sendDemoTestEmail, type TestEmailResult } from "@/server/services/test-email-service";
 import { requireAdminActor } from "@/server/auth/require-admin";
+import { AgencyPrincipalError, setAgencyPrincipal, type Principal } from "@/server/services/agency-principal-service";
 import { saveCampaignEmail } from "@/server/services/campaign-email-service";
 import { DraftEmailConflictError, requireEmailRevision } from "@/lib/check-in-copy";
 import {
@@ -339,6 +340,26 @@ export async function restoreContactAction(campaignId: string, recipientId: stri
   revalidatePath(`/admin/campaigns/${campaignId}`);
   revalidatePath("/admin");
   if (!result.ok) return { error: result.message };
+}
+
+/**
+ * Send all of an agency's invitations to one typed principal, or back to each
+ * primary contact (null). Refreshes from Salesforce so the dashboard and the
+ * next launch use the new routing straight away.
+ */
+export async function setAgencyPrincipalAction(accountId: string, principal: Principal | null): Promise<void | ActionRefusal> {
+  const actor = await requireAdminActor();
+  if (principal !== null && (typeof principal?.name !== "string" || typeof principal?.email !== "string")) return { error: "Enter a name and an email address." };
+  try {
+    await setAgencyPrincipal({ accountId, principal, actor });
+  } catch (error) {
+    if (error instanceof AgencyPrincipalError) return { error: error.message };
+    throw error;
+  }
+  const refused = await refreshOrRefuse(actor);
+  revalidatePath("/admin/outbox");
+  revalidatePath("/admin");
+  if (refused) return { error: `Saved, but the Salesforce refresh didn't finish, so the dashboard still shows the old recipients. Click Refresh from Salesforce to apply it.` };
 }
 
 export async function refreshCatalogAction(): Promise<void | ActionRefusal> {
