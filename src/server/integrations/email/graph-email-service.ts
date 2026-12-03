@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { liveEmailRefusal } from "@/lib/deployment-environment";
 import { env, missingGraphSettingNames } from "@/lib/env";
+import { LOGO_BASE64 } from "./logo-attachment";
 import { recordOutboundEmail } from "./outbox";
 import type { EmailProviderInfo, EmailSendResult, EmailService, OutboundEmail } from "./types";
 
@@ -24,6 +25,16 @@ const retryAfterMs = (header: string | null): number => {
   return Number.isFinite(seconds) && seconds >= 0 ? Math.min(seconds, 10) * 1000 : 1000;
 };
 const TOKEN_MARGIN_MS = 5 * 60_000;
+
+const LINKED_LOGO = /src="[^"]*\/brand\/ids-orange-logo\.png"/g;
+const LOGO_ATTACHMENT = {
+  "@odata.type": "#microsoft.graph.fileAttachment",
+  name: "ids-logo.png",
+  contentType: "image/png",
+  contentId: "ids-logo",
+  isInline: true,
+  contentBytes: LOGO_BASE64,
+};
 
 /**
  * Sending as a real Microsoft 365 mailbox, through Graph.
@@ -85,10 +96,14 @@ export class GraphEmailService implements EmailService {
     const missing = this.missingConfiguration();
     if (missing) return { id: "", status: "FAILED", error: `${missing} is not configured.` };
 
+    // Outlook will not download a linked picture from a new sender, so the logo
+    // travels inside the message and the HTML points at it by content id.
+    const html = message.html.replace(LINKED_LOGO, 'src="cid:ids-logo"');
     const payload = JSON.stringify({
       message: {
         subject: message.subject,
-        body: { contentType: "HTML", content: message.html },
+        body: { contentType: "HTML", content: html },
+        ...(html === message.html ? {} : { attachments: [LOGO_ATTACHMENT] }),
         toRecipients: [{ emailAddress: { address: message.to.email, name: message.to.name } }],
         ...(env.emailReplyTo
           ? { replyTo: [{ emailAddress: { address: env.emailReplyTo } }] }
