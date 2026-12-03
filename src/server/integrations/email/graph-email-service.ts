@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { liveEmailRefusal } from "@/lib/deployment-environment";
 import { env, missingGraphSettingNames } from "@/lib/env";
-import { LOGO_BASE64 } from "./logo-attachment";
+import { FOOTER_BASE64, LOGO_BASE64 } from "./inline-images";
 import { recordOutboundEmail } from "./outbox";
 import type { EmailProviderInfo, EmailSendResult, EmailService, OutboundEmail } from "./types";
 
@@ -26,15 +26,11 @@ const retryAfterMs = (header: string | null): number => {
 };
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
-const LINKED_LOGO = /src="[^"]*\/brand\/ids-orange-logo\.png"/g;
-const LOGO_ATTACHMENT = {
-  "@odata.type": "#microsoft.graph.fileAttachment",
-  name: "ids-logo.png",
-  contentType: "image/png",
-  contentId: "ids-logo",
-  isInline: true,
-  contentBytes: LOGO_BASE64,
-};
+/** Linked email images and the inline attachment that replaces each one. */
+const INLINE_IMAGES = [
+  { linked: /src="[^"]*\/brand\/email-logo\.png"/g, contentId: "ids-logo", name: "ids-logo.png", contentType: "image/png", contentBytes: LOGO_BASE64 },
+  { linked: /src="[^"]*\/brand\/email-footer\.jpg"/g, contentId: "ids-footer", name: "ids-footer.jpg", contentType: "image/jpeg", contentBytes: FOOTER_BASE64 },
+];
 
 /**
  * Sending as a real Microsoft 365 mailbox, through Graph.
@@ -96,14 +92,28 @@ export class GraphEmailService implements EmailService {
     const missing = this.missingConfiguration();
     if (missing) return { id: "", status: "FAILED", error: `${missing} is not configured.` };
 
-    // Outlook will not download a linked picture from a new sender, so the logo
-    // travels inside the message and the HTML points at it by content id.
-    const html = message.html.replace(LINKED_LOGO, 'src="cid:ids-logo"');
+    // Outlook will not download linked pictures from a new sender, so the images
+    // travel inside the message and the HTML points at them by content id.
+    let html = message.html;
+    const attachments = [];
+    for (const image of INLINE_IMAGES) {
+      const swapped = html.replace(image.linked, `src="cid:${image.contentId}"`);
+      if (swapped === html) continue;
+      html = swapped;
+      attachments.push({
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: image.name,
+        contentType: image.contentType,
+        contentId: image.contentId,
+        isInline: true,
+        contentBytes: image.contentBytes,
+      });
+    }
     const payload = JSON.stringify({
       message: {
         subject: message.subject,
         body: { contentType: "HTML", content: html },
-        ...(html === message.html ? {} : { attachments: [LOGO_ATTACHMENT] }),
+        ...(attachments.length ? { attachments } : {}),
         toRecipients: [{ emailAddress: { address: message.to.email, name: message.to.name } }],
         ...(env.emailReplyTo
           ? { replyTo: [{ emailAddress: { address: env.emailReplyTo } }] }

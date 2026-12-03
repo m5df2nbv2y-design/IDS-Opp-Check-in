@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildInviteEmail } from "@/lib/check-in-email";
-import { LOGO_BASE64 } from "@/server/integrations/email/logo-attachment";
+import { FOOTER_BASE64, LOGO_BASE64 } from "@/server/integrations/email/inline-images";
 import { resetDatabase } from "./fixtures";
 import { useGraphProvider } from "./graph-fixtures";
 
 /**
- * Outlook does not download pictures from the web for a new sender, so a linked
- * logo shows as alt text. Graph sends carry the logo as an inline attachment and
- * the HTML points at it by content id, which Outlook shows without asking.
+ * Outlook does not download pictures from the web for a new sender, so linked
+ * images show as alt text. Graph sends carry the logo and footer as inline
+ * attachments and the HTML points at them by content id.
  */
-describe("Graph inline logo", () => {
+describe("Graph inline images", () => {
   let graph: ReturnType<typeof useGraphProvider>;
   beforeEach(async () => {
     await resetDatabase();
@@ -22,7 +22,7 @@ describe("Graph inline logo", () => {
     vi.unstubAllGlobals();
   });
 
-  it("attaches the logo inline and points the image at it", async () => {
+  it("attaches the logo and footer inline and points the images at them", async () => {
     const email = buildInviteEmail({
       contactName: "Pat Recipient",
       contactEmail: "pat@example.invalid",
@@ -39,7 +39,8 @@ describe("Graph inline logo", () => {
     const call = graph.fetchMock.mock.calls.find(([url]) => String(url).includes("/sendMail"))!;
     const { message } = JSON.parse((call[1] as { body: string }).body);
     expect(message.body.content).toContain('src="cid:ids-logo"');
-    expect(message.body.content).not.toContain("/brand/ids-orange-logo.png");
+    expect(message.body.content).toContain('src="cid:ids-footer"');
+    expect(message.body.content).not.toContain("/brand/email-");
     expect(message.attachments).toEqual([
       {
         "@odata.type": "#microsoft.graph.fileAttachment",
@@ -49,10 +50,18 @@ describe("Graph inline logo", () => {
         isInline: true,
         contentBytes: LOGO_BASE64,
       },
+      {
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        name: "ids-footer.jpg",
+        contentType: "image/jpeg",
+        contentId: "ids-footer",
+        isInline: true,
+        contentBytes: FOOTER_BASE64,
+      },
     ]);
   });
 
-  it("sends no attachment when the email has no logo", async () => {
+  it("sends no attachment when the email has no images", async () => {
     const { GraphEmailService } = await import("@/server/integrations/email/graph-email-service");
     await new GraphEmailService().send({
       to: { email: "pat@example.invalid", name: "Pat" },
@@ -66,7 +75,8 @@ describe("Graph inline logo", () => {
     expect(JSON.parse((call[1] as { body: string }).body).message.attachments).toBeUndefined();
   });
 
-  it("embeds the same bytes as the public logo file", () => {
-    expect(LOGO_BASE64).toBe(readFileSync("public/brand/ids-orange-logo.png").toString("base64"));
+  it("embeds the same bytes as the public image files", () => {
+    expect(LOGO_BASE64).toBe(readFileSync("public/brand/email-logo.png").toString("base64"));
+    expect(FOOTER_BASE64).toBe(readFileSync("public/brand/email-footer.jpg").toString("base64"));
   });
 });

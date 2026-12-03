@@ -14,20 +14,35 @@ type CheckInEmailInput = {
   campaignId: string;
   contactId: string;
   copy?: EmailCopy;
-  /** Previews only: their placeholder link has no real site, so they pass the logo's address (a relative path works in the preview frame). */
-  logoUrl?: string;
+  /** Previews only: their placeholder link has no real site, so they pass "" and images load from the app's own relative paths. */
+  assetBaseUrl?: string;
 };
+
+/** Images served from public/brand. Graph sends swap these for inline attachments. */
+const LOGO_PATH = "/brand/email-logo.png";
+const FOOTER_PATH = "/brand/email-footer.jpg";
+
+const projects = (count: number) => `${count} open ${pluralize(count, "project", "projects")}`;
+const reviewLabel = (count: number) => (count === 1 ? "Review my project" : `Review my ${count} projects`);
 
 /**
  * The invitation an external contact receives. It never names internal IDS
- * reps or exposes how the opportunities are divided up internally — from the
- * recipient's point of view this is simply "your organization's opportunities".
+ * reps or the organization: the count is this contact's own projects, and other
+ * people at the same company may have different ones.
  */
 export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
   const name = firstName(input.contactName);
-  const opportunities = `${input.opportunityCount} open ${pluralize(input.opportunityCount, "opportunity", "opportunities")}`;
+  const count = projects(input.opportunityCount);
   const copy = validateEmailCopy(input.copy ?? { mode: "standard" });
-  const body = copy.mode === "custom" ? copy.body : STANDARD_CHECK_IN_BODY;
+  const yours = `You have <strong style="color:${brand.customer.ink};">${count}</strong> with us, and we'd like to know where each one stands.`;
+  const yoursText = `You have ${count} with us, and we'd like to know where each one stands.`;
+  const instructions = "For each project, tell us if it's still open, how likely it is to go ahead and when you expect it to close. If one has been lost, you can mark it lost.";
+  // The standard opening and the count read as one paragraph; a custom opening keeps its own paragraphs.
+  const opening = copy.mode === "custom"
+    ? [...renderEmailHtml(copy.body, EMAIL_BODY_STYLE), yours]
+    : [`${escapeHtml(STANDARD_CHECK_IN_BODY)} ${yours}`];
+  const openingText = copy.mode === "custom" ? `${toPlainText(copy.body)}\n\n${yoursText}` : `${STANDARD_CHECK_IN_BODY} ${yoursText}`;
+  const button = reviewLabel(input.opportunityCount);
 
   return {
     to: { name: input.contactName, email: input.contactEmail },
@@ -39,33 +54,34 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
     text: [
       `Hi ${name},`,
       "",
-      toPlainText(body),
+      openingText,
       "",
-      `Please take a quick moment to update their current status — ${opportunities}, about 60 seconds.`,
+      instructions,
+      "It takes about a minute, and no login is needed.",
       "",
-      `Review your projects: ${input.checkInUrl}`,
+      `${button}: ${input.checkInUrl}`,
       "",
-      "Thanks,",
-      brand.customer.name,
+      "Thank you,",
+      SIGN_OFF,
+      "",
+      "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
     ].join("\n"),
     html: renderEmail({
-      preheader: `${opportunities} to review — about 60 seconds.`,
+      preheader: `${count} to review. About a minute, no login needed.`,
       heading: `Hi ${escapeHtml(name)},`,
-      paragraphs: [
-        ...renderEmailHtml(body, EMAIL_BODY_STYLE),
-        `Please take a quick moment to update their current status — <strong>${opportunities}</strong>. It should take about 60 seconds.`,
-      ],
-      buttonLabel: "Review my projects",
-      logoUrl: input.logoUrl,
+      paragraphs: [...opening, instructions],
+      count: input.opportunityCount,
+      buttonLabel: button,
       buttonUrl: input.checkInUrl,
-      footer: `This link is personal to you and expires after the check-in closes. Questions? Just reply to this email.`,
+      note: "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
+      assetBaseUrl: input.assetBaseUrl,
     }),
   };
 }
 
 export function buildReminderEmail(input: CheckInEmailInput): OutboundEmail {
   const name = firstName(input.contactName);
-  const opportunities = `${input.opportunityCount} open ${pluralize(input.opportunityCount, "opportunity", "opportunities")}`;
+  const count = projects(input.opportunityCount);
 
   return {
     to: { name: input.contactName, email: input.contactEmail },
@@ -77,44 +93,48 @@ export function buildReminderEmail(input: CheckInEmailInput): OutboundEmail {
     text: [
       `Hi ${name},`,
       "",
-      `You haven't completed your ${brand.companyName} opportunity check-in yet.`,
+      `Your bi-annual check-in isn't finished yet. You still have ${count} waiting for an update.`,
+      "It takes about a minute, and no login is needed.",
       "",
-      `You have ${opportunities} waiting for a status update — it takes about 60 seconds.`,
+      `Finish my check-in: ${input.checkInUrl}`,
       "",
-      `Finish your check-in: ${input.checkInUrl}`,
+      "Thank you,",
+      SIGN_OFF,
       "",
-      "Thanks,",
-      brand.customer.name,
+      "Already done? You can ignore this message.",
     ].join("\n"),
     html: renderEmail({
-      preheader: `${opportunities} still waiting on you.`,
-      heading: `Hi ${name},`,
+      preheader: `${count} still waiting on you.`,
+      heading: `Hi ${escapeHtml(name)},`,
       paragraphs: [
-        `You haven't completed your ${brand.companyName} opportunity check-in yet.`,
-        `You have <strong>${opportunities}</strong> waiting for a status update — it takes about 60 seconds.`,
+        `Your bi-annual check-in isn't finished yet. You still have <strong style="color:${brand.customer.ink};">${count}</strong> waiting for an update.`,
       ],
+      count: input.opportunityCount,
       buttonLabel: "Finish my check-in",
-      logoUrl: input.logoUrl,
       buttonUrl: input.checkInUrl,
-      footer: "Already done? You can ignore this message.",
+      note: "Already done? You can ignore this message. Questions? Just reply to this email.",
+      assetBaseUrl: input.assetBaseUrl,
     }),
   };
 }
+
+const SIGN_OFF = `The ${brand.customer.name} team`;
 
 type EmailLayout = {
   preheader: string;
   heading: string;
   paragraphs: string[];
+  count: number;
   buttonLabel: string;
   buttonUrl: string;
-  footer: string;
-  logoUrl?: string;
+  note: string;
+  assetBaseUrl?: string;
 };
 
 /** Inline styles for a custom body's formatting, matching the surrounding copy. */
 const EMAIL_BODY_STYLE: EmailStyle = {
-  paragraph: `margin:0 0 16px;font-size:16px;line-height:26px;color:${brand.customer.body};`,
-  list: `margin:0 0 16px;padding-left:22px;font-size:16px;line-height:26px;color:${brand.customer.body};`,
+  paragraph: `margin:0 0 14px;font-size:16px;line-height:25px;color:${brand.customer.body};`,
+  list: `margin:0 0 14px;padding-left:22px;font-size:16px;line-height:25px;color:${brand.customer.body};`,
   item: "margin:0 0 6px;",
   link: `color:${brand.customer.button};`,
 };
@@ -122,58 +142,115 @@ const EMAIL_BODY_STYLE: EmailStyle = {
 /** An entry that is already a block element must not be wrapped again. */
 const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 
-/** Table-based layout, inline styles — the only thing email clients agree on. */
+/** Dark-mode colours for clients that honour prefers-color-scheme (Apple Mail, new Outlook). */
+const DARK_MODE = `@media (prefers-color-scheme: dark) {
+  .canvas { background:#1d1a1b !important; }
+  .card { background:#2a2526 !important; border-color:#3d3537 !important; }
+  .ink, .ink strong, .body strong { color:#f4eeec !important; }
+  .body, .body p { color:#d9cfcc !important; }
+  .muted { color:#a8999b !important; }
+  .facts { background:#342e2f !important; border-color:#3d3537 !important; }
+}
+@media (max-width:560px) {
+  .pad { padding-left:24px !important; padding-right:24px !important; }
+}`;
+
+/**
+ * Table-based layout with inline styles: the only thing email clients agree on.
+ * The button has a VML twin for Outlook on Windows, which ignores padding on links.
+ */
 function renderEmail(layout: EmailLayout): string {
   const c = brand.customer;
-  // The logo is served by the app itself, the same origin as the check-in link.
-  const logoUrl = layout.logoUrl ?? new URL(c.logoPath, layout.buttonUrl).href;
+  // Images are served by the app itself, the same origin as the check-in link.
+  const base = layout.assetBaseUrl ?? new URL(layout.buttonUrl).origin;
   const paragraphs = layout.paragraphs
     .map((text) =>
       ALREADY_A_BLOCK.test(text)
         ? text
-        : `<p style="margin:0 0 16px;font-size:16px;line-height:26px;color:${c.body};">${text}</p>`,
+        : `<p style="margin:0 0 14px;font-size:16px;line-height:25px;color:${c.body};">${text}</p>`,
     )
     .join("");
+  const fact = (value: string, label: string, divider: boolean) =>
+    `<td align="center" width="33%" style="padding:14px 8px;font-size:14px;line-height:20px;${divider ? `border-left:1px solid ${c.line};` : ""}"><div class="ink" style="font-size:20px;font-weight:700;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
+  const shortUrl = layout.buttonUrl.replace(/^https?:\/\//, "");
 
   return `<!doctype html>
-<html>
-  <body style="margin:0;padding:0;background:${c.canvas};">
-    <span style="display:none;font-size:1px;color:${c.canvas};">${escapeHtml(layout.preheader)}</span>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.canvas};padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-      <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid ${c.line};border-top:4px solid ${c.orange};border-radius:14px;overflow:hidden;">
-            <tr>
-              <td align="center" style="padding:28px 32px 8px;">
-                <img src="${logoUrl}" width="150" height="88" alt="${c.name}" style="display:block;width:150px;height:auto;border:0;font-size:20px;font-weight:700;color:${c.orange};" />
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:20px 32px 8px;">
-                <h1 style="margin:0 0 16px;font-size:22px;line-height:30px;color:${c.ink};font-weight:650;">${layout.heading}</h1>
-                ${paragraphs}
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:12px 32px 28px;">
-                <a href="${layout.buttonUrl}" style="display:block;background:${c.button};color:#ffffff;text-decoration:none;text-align:center;padding:16px 24px;border-radius:10px;font-size:16px;font-weight:650;">${layout.buttonLabel}</a>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0 32px 28px;">
-                <p style="margin:0;font-size:16px;line-height:26px;color:${c.body};">Thanks,<br />${c.name}</p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:18px 32px;border-top:1px solid ${c.line};background:${c.canvas};">
-                <p style="margin:0;font-size:12px;line-height:20px;color:${c.muted};">${layout.footer}</p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
+<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>${DARK_MODE}</style>
+</head>
+<body style="margin:0;padding:0;background:${c.canvas};">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${c.canvas};opacity:0;">${escapeHtml(layout.preheader)}</div>
+  <table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.canvas};">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+        <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+          <tr><td height="6" style="height:6px;line-height:6px;font-size:6px;background:${c.orange};border-radius:12px 12px 0 0;">&nbsp;</td></tr>
+          <tr>
+            <td align="center" class="pad" style="padding:28px 40px 4px;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#ffffff;border-radius:8px;padding:6px 10px;">
+                <img src="${base}${LOGO_PATH}" width="180" height="91" alt="${c.name}" style="display:block;width:180px;height:91px;border:0;outline:none;text-decoration:none;font-size:18px;font-weight:700;color:${c.orange};">
+              </td></tr></table>
+            </td>
+          </tr>
+          <tr>
+            <td class="pad body" style="padding:24px 40px 8px;">
+              <h1 class="ink" style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:700;color:${c.ink};">${layout.heading}</h1>
+              ${paragraphs}
+            </td>
+          </tr>
+          <tr>
+            <td class="pad" style="padding:8px 40px 24px;">
+              <table role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FBF8F7;border:1px solid ${c.line};border-radius:10px;">
+                <tr>${fact(String(layout.count), pluralize(layout.count, "open project", "open projects"), false)}${fact("~1 min", "to finish", true)}${fact("No login", "needed", true)}</tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" class="pad" style="padding:0 40px 10px;">
+              <!--[if mso]>
+              <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" href="${layout.buttonUrl}" style="height:52px;v-text-anchor:middle;width:480px;" arcsize="16%" stroke="f" fillcolor="${c.button}"><center style="color:#ffffff;font-family:Segoe UI,Arial,sans-serif;font-size:16px;font-weight:bold;">${layout.buttonLabel}</center></v:roundrect>
+              <![endif]-->
+              <!--[if !mso]><!-->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td align="center" bgcolor="${c.button}" style="background:${c.button};border-radius:8px;">
+                  <a href="${layout.buttonUrl}" style="display:block;padding:15px 24px;font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${layout.buttonLabel} &rarr;</a>
+                </td>
+              </tr></table>
+              <!--<![endif]-->
+            </td>
+          </tr>
+          <tr>
+            <td class="pad" style="padding:0 40px 26px;">
+              <p class="muted" style="margin:0;font-size:13px;line-height:20px;color:${c.muted};text-align:center;">Button not working? Open <a href="${layout.buttonUrl}" style="color:${c.button};word-break:break-all;">${shortUrl}</a></p>
+            </td>
+          </tr>
+          <tr>
+            <td class="pad body" style="padding:0 40px 24px;">
+              <p style="margin:0;font-size:16px;line-height:25px;color:${c.body};">Thank you,<br><strong style="color:${c.ink};">${SIGN_OFF}</strong></p>
+            </td>
+          </tr>
+          <tr>
+            <td class="pad" style="padding:0 40px 22px;">
+              <p class="muted" style="margin:0;font-size:12px;line-height:18px;color:${c.muted};">${layout.note}</p>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#2B2526" style="background:#2B2526;padding:0;border-radius:0 0 12px 12px;overflow:hidden;line-height:0;font-size:0;">
+              <a href="https://www.idsculpture.com" style="display:block;text-decoration:none;"><img src="${base}${FOOTER_PATH}" width="560" alt="${c.name}: Play. Climb. Explore." style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:0 0 12px 12px;color:#ffffff;font-size:14px;line-height:20px;"></a>
+            </td>
+          </tr>
+        </table>
+        <!--[if mso]></td></tr></table><![endif]-->
+      </td>
+    </tr>
+  </table>
+</body>
 </html>`;
 }
 

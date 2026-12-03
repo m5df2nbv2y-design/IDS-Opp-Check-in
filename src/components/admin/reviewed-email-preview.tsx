@@ -1,6 +1,5 @@
 "use client";
 
-import { brand } from "@/lib/brand";
 import { useState } from "react";
 import { buildInviteEmail } from "@/lib/check-in-email";
 import type { EmailCopy } from "@/lib/check-in-copy";
@@ -11,7 +10,7 @@ export function ReviewedEmailPreview({ copy, recipients }: { copy: EmailCopy; re
   const [selected, setSelected] = useState(recipients[0]?.contactId ?? "");
   const recipient = recipients.find((entry) => entry.contactId === selected) ?? recipients[0];
   if (!recipient) return null;
-  const email = buildInviteEmail({ contactName: recipient.contactName, contactEmail: recipient.contactEmail, organizationName: recipient.accountName, opportunityCount: recipient.opportunityCount, copy, checkInUrl: "https://example.invalid/personal-check-in", logoUrl: brand.customer.logoPath, campaignId: "preview-only", contactId: recipient.contactId });
+  const email = buildInviteEmail({ contactName: recipient.contactName, contactEmail: recipient.contactEmail, organizationName: recipient.accountName, opportunityCount: recipient.opportunityCount, copy, checkInUrl: "https://example.invalid/personal-check-in", assetBaseUrl: "", campaignId: "preview-only", contactId: recipient.contactId });
   return (
     <Card className="overflow-hidden">
       <div className="space-y-3 border-b border-line p-5">
