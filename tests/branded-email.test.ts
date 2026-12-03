@@ -46,6 +46,12 @@ describe("redesigned invitation", () => {
     expect(text).toContain("The ID Sculpture team");
   });
 
+  it("asks email programs to keep the light design", () => {
+    const { html } = buildInviteEmail(input);
+    expect(html).toContain('<meta name="color-scheme" content="light only">');
+    expect(html).not.toContain("prefers-color-scheme");
+  });
+
   it("hides the preview line from Outlook", () => {
     const { html } = buildInviteEmail(input);
     expect(html).toContain("mso-hide:all");
