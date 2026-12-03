@@ -150,6 +150,7 @@ const DARK_MODE = `@media (prefers-color-scheme: dark) {
   .body, .body p { color:#d9cfcc !important; }
   .muted { color:#a8999b !important; }
   .facts { background:#342e2f !important; border-color:#3d3537 !important; }
+  .facts .divider { border-left-color:#3d3537 !important; }
 }
 @media (max-width:560px) {
   .pad { padding-left:24px !important; padding-right:24px !important; }
@@ -171,7 +172,7 @@ function renderEmail(layout: EmailLayout): string {
     )
     .join("");
   const fact = (value: string, label: string, divider: boolean) =>
-    `<td align="center" width="33%" style="padding:14px 8px;font-size:14px;line-height:20px;${divider ? `border-left:1px solid ${c.line};` : ""}"><div class="ink" style="font-size:20px;font-weight:700;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
+    `<td align="center" width="33%" style="padding:14px 8px;font-size:14px;line-height:20px;${divider ? `border-left:1px solid ${c.line};` : ""}" class="${divider ? "divider" : ""}"><div class="ink" style="font-size:20px;font-weight:700;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
   const shortUrl = layout.buttonUrl.replace(/^https?:\/\//, "");
 
   return `<!doctype html>
@@ -193,9 +194,7 @@ function renderEmail(layout: EmailLayout): string {
           <tr><td height="6" style="height:6px;line-height:6px;font-size:6px;background:${c.orange};border-radius:12px 12px 0 0;">&nbsp;</td></tr>
           <tr>
             <td align="center" class="pad" style="padding:28px 40px 4px;">
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:#ffffff;border-radius:8px;padding:6px 10px;">
-                <img src="${base}${LOGO_PATH}" width="180" height="91" alt="${c.name}" style="display:block;width:180px;height:91px;border:0;outline:none;text-decoration:none;font-size:18px;font-weight:700;color:${c.orange};">
-              </td></tr></table>
+              <img src="${base}${LOGO_PATH}" width="200" height="103" alt="${c.name}" style="display:block;width:200px;height:103px;border:0;outline:none;text-decoration:none;font-size:18px;font-weight:700;color:${c.orange};">
             </td>
           </tr>
           <tr>
