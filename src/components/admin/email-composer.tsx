@@ -19,8 +19,8 @@ export function EmailPreview({ copy }: { copy: EmailCopy }) {
         <p>Hi [first name],</p>
         <FormattedBody text={copy.body} />
         <p>Please take a quick moment to update their current status — [selected opportunity count] open opportunities, about 60 seconds.</p>
-        <span className="inline-flex rounded-full bg-brand px-5 py-3 text-xs font-semibold text-white">UPDATE MY OPPORTUNITIES</span>
-        <p>Thanks,<br />{brand.companyName}</p>
+        <span className="inline-flex rounded-full px-5 py-3 text-sm font-semibold text-white" style={{ background: brand.customer.button }}>Review my projects</span>
+        <p>Thanks,<br />{brand.customer.name}</p>
         <p className="text-xs text-muted">Each recipient gets their own personal check-in link. This preview contains no active link.</p>
       </div>
     </section>

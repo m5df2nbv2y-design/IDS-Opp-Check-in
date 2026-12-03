@@ -54,7 +54,7 @@ export function buildTestCheckInEmail(input: TestCheckInEmailInput): OutboundEma
       `We keep this project's status up to date on our side, and you are the`,
       `person who actually knows where it stands.${others}`,
       "",
-      `Update project status: ${input.checkInUrl}`,
+      `Review my projects: ${input.checkInUrl}`,
       "",
       "It takes about 60 seconds.",
       "",
@@ -109,7 +109,7 @@ function renderTestEmail(input: TestCheckInEmailInput, name: string, others: str
             </tr>
             <tr>
               <td style="padding:20px 32px 28px;">
-                <a href="${input.checkInUrl}" style="display:block;background:${c.primary};color:#ffffff;text-decoration:none;text-align:center;padding:17px 24px;border-radius:10px;font-size:15px;font-weight:650;letter-spacing:0.04em;">UPDATE PROJECT STATUS</a>
+                <a href="${input.checkInUrl}" style="display:block;background:${c.primary};color:#ffffff;text-decoration:none;text-align:center;padding:17px 24px;border-radius:10px;font-size:15px;font-weight:650;letter-spacing:0.04em;">Review my projects</a>
                 <p style="margin:12px 0 0;font-size:13px;line-height:20px;color:${c.muted};text-align:center;">It takes about 60 seconds.</p>
               </td>
             </tr>

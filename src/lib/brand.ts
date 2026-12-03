@@ -27,4 +27,21 @@ export const brand = {
     warning: "#B45309",
     danger: "#B42318",
   },
+  /**
+   * IDS branding for the invitation and reminder emails (Josh, 2026-12-03):
+   * the logo (public/brand/ids-orange-logo.png) and its colours. The logo
+   * orange is #F05423; white text on it is too faint (3.5:1), so the button
+   * uses a deeper IDS orange (4.8:1). Text uses the logo's warm grey family.
+   */
+  customer: {
+    name: "ID Sculpture",
+    logoPath: "/brand/ids-orange-logo.png",
+    orange: "#F05423",
+    button: "#CC4318",
+    ink: "#3B2F32",
+    body: "#5E5053",
+    muted: "#7C666A",
+    line: "#E9E1DE",
+    canvas: "#F7F4F2",
+  },
 } as const;
