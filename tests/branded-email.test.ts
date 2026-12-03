@@ -22,3 +22,11 @@ describe("branded invitation", () => {
     expect(text).toContain("ID Sculpture");
   });
 });
+
+describe("preview logo", () => {
+  it("uses the logo address the preview passes, since its placeholder link has no site", () => {
+    const { html } = buildInviteEmail({ ...input, checkInUrl: "https://example.invalid/personal-check-in", logoUrl: "/brand/ids-orange-logo.png" });
+    expect(html).toContain('src="/brand/ids-orange-logo.png"');
+    expect(html).not.toContain("example.invalid/brand");
+  });
+});

@@ -14,6 +14,8 @@ type CheckInEmailInput = {
   campaignId: string;
   contactId: string;
   copy?: EmailCopy;
+  /** Previews only: their placeholder link has no real site, so they pass the logo's address (a relative path works in the preview frame). */
+  logoUrl?: string;
 };
 
 /**
@@ -54,6 +56,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
         `Please take a quick moment to update their current status — <strong>${opportunities}</strong>. It should take about 60 seconds.`,
       ],
       buttonLabel: "Review my projects",
+      logoUrl: input.logoUrl,
       buttonUrl: input.checkInUrl,
       footer: `This link is personal to you and expires after the check-in closes. Questions? Just reply to this email.`,
     }),
@@ -91,6 +94,7 @@ export function buildReminderEmail(input: CheckInEmailInput): OutboundEmail {
         `You have <strong>${opportunities}</strong> waiting for a status update — it takes about 60 seconds.`,
       ],
       buttonLabel: "Finish my check-in",
+      logoUrl: input.logoUrl,
       buttonUrl: input.checkInUrl,
       footer: "Already done? You can ignore this message.",
     }),
@@ -104,6 +108,7 @@ type EmailLayout = {
   buttonLabel: string;
   buttonUrl: string;
   footer: string;
+  logoUrl?: string;
 };
 
 /** Inline styles for a custom body's formatting, matching the surrounding copy. */
@@ -121,7 +126,7 @@ const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 function renderEmail(layout: EmailLayout): string {
   const c = brand.customer;
   // The logo is served by the app itself, the same origin as the check-in link.
-  const logoUrl = new URL(c.logoPath, layout.buttonUrl).href;
+  const logoUrl = layout.logoUrl ?? new URL(c.logoPath, layout.buttonUrl).href;
   const paragraphs = layout.paragraphs
     .map((text) =>
       ALREADY_A_BLOCK.test(text)

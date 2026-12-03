@@ -60,7 +60,8 @@ export default async function OutboxMessagePage({ params }: PageProps<"/admin/ou
         <iframe
           title="Email preview"
           srcDoc={email.html}
-          sandbox=""
+          // Same origin so the page's image rule lets the IDS logo load; scripts stay blocked.
+          sandbox="allow-same-origin"
           className="h-[620px] w-full border-0 bg-canvas"
         />
       </Card>
