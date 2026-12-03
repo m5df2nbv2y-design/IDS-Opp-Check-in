@@ -144,13 +144,13 @@ const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 
 /** Dark-mode colours for clients that honour prefers-color-scheme (Apple Mail, new Outlook). */
 const DARK_MODE = `@media (prefers-color-scheme: dark) {
-  .canvas { background:#1d1a1b !important; }
-  .card { background:#2a2526 !important; border-color:#3d3537 !important; }
+  .canvas { background:#18181b !important; }
+  .card { background:#232326 !important; border-color:#3f3f46 !important; }
   .ink, .ink strong, .body strong { color:#f4eeec !important; }
   .body, .body p { color:#d9cfcc !important; }
   .muted { color:#a8999b !important; }
-  .facts { background:#342e2f !important; border-color:#3d3537 !important; }
-  .facts .divider { border-left-color:#3d3537 !important; }
+  .facts { background:#2c2c30 !important; border-color:#3f3f46 !important; }
+  .facts .divider { border-left-color:#3f3f46 !important; }
 }
 @media (max-width:560px) {
   .pad { padding-left:24px !important; padding-right:24px !important; }
@@ -205,7 +205,7 @@ function renderEmail(layout: EmailLayout): string {
           </tr>
           <tr>
             <td class="pad" style="padding:8px 40px 24px;">
-              <table role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FBF8F7;border:1px solid ${c.line};border-radius:10px;">
+              <table role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FAFAFA;border:1px solid ${c.line};border-radius:10px;">
                 <tr>${fact(String(layout.count), pluralize(layout.count, "open project", "open projects"), false)}${fact("~1 min", "to finish", true)}${fact("No login", "needed", true)}</tr>
               </table>
             </td>
@@ -240,7 +240,7 @@ function renderEmail(layout: EmailLayout): string {
             </td>
           </tr>
           <tr>
-            <td bgcolor="#2B2526" style="background:#2B2526;padding:0;border-radius:0 0 12px 12px;overflow:hidden;line-height:0;font-size:0;">
+            <td bgcolor="#1F1F22" style="background:#1F1F22;padding:0;border-radius:0 0 12px 12px;overflow:hidden;line-height:0;font-size:0;">
               <a href="https://www.idsculpture.com" style="display:block;text-decoration:none;"><img src="${base}${FOOTER_PATH}" width="560" alt="${c.name}: Play. Climb. Explore." style="display:block;width:100%;max-width:560px;height:auto;border:0;border-radius:0 0 12px 12px;color:#ffffff;font-size:14px;line-height:20px;"></a>
             </td>
           </tr>

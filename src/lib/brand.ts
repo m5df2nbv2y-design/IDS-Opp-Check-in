@@ -40,7 +40,7 @@ export const brand = {
     ink: "#3B2F32",
     body: "#5E5053",
     muted: "#7C666A",
-    line: "#E9E1DE",
-    canvas: "#F7F4F2",
+    line: "#E4E4E7",
+    canvas: "#F4F4F5",
   },
 } as const;
