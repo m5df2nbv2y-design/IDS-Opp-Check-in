@@ -142,16 +142,12 @@ const EMAIL_BODY_STYLE: EmailStyle = {
 /** An entry that is already a block element must not be wrapped again. */
 const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 
-/** Dark-mode colours for clients that honour prefers-color-scheme (Apple Mail, new Outlook). */
-const DARK_MODE = `@media (prefers-color-scheme: dark) {
-  .canvas { background:#18181b !important; }
-  .card { background:#232326 !important; border-color:#3f3f46 !important; }
-  .ink, .ink strong, .body strong { color:#f4eeec !important; }
-  .body, .body p { color:#d9cfcc !important; }
-  .muted { color:#a8999b !important; }
-  .facts { background:#2c2c30 !important; border-color:#3f3f46 !important; }
-  .facts .divider { border-left-color:#3f3f46 !important; }
-}
+/**
+ * Light only (Josh, 2026-12-03): Outlook's dark mode turned the white card a flat
+ * grey, so the email asks clients to keep the light design. Clients that honour
+ * color-scheme (Apple Mail, some Outlook versions) then leave it as designed.
+ */
+const EMAIL_STYLE = `:root { color-scheme: light only; supported-color-schemes: light only; }
 @media (max-width:560px) {
   .pad { padding-left:24px !important; padding-right:24px !important; }
 }`;
@@ -180,9 +176,9 @@ function renderEmail(layout: EmailLayout): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
-<style>${DARK_MODE}</style>
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<style>${EMAIL_STYLE}</style>
 </head>
 <body style="margin:0;padding:0;background:${c.canvas};">
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${c.canvas};opacity:0;">${escapeHtml(layout.preheader)}</div>
