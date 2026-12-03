@@ -14,8 +14,8 @@ describe("check-in email choices", () => {
     expect(copy.mode).toBe("standard");
     const email = buildInviteEmail({ ...recipient, copy });
     expect(email.subject).toBe(STANDARD_CHECK_IN_SUBJECT);
-    expect(email.text).toContain("bi-annual opportunity check-in");
-    expect(email.text).toContain("2 open opportunities");
+    expect(email.text).toContain("bi-annual check-in");
+    expect(email.text).toContain("2 open projects");
     expect(email.linkUrl).toBe(recipient.checkInUrl);
   });
   it("escapes custom text while preserving the secure CTA and recipient scope", () => {
@@ -26,7 +26,7 @@ describe("check-in email choices", () => {
     expect(email.html).not.toContain("<img src=x");
     expect(email.text).toContain("Thank you!");
     expect(email.html).toContain(`href="${recipient.checkInUrl}"`);
-    expect(email.text).toContain("2 open opportunities");
+    expect(email.text).toContain("2 open projects");
     expect(email.kind).toBe("INVITE");
   });
   it.each(["", "x".repeat(201), "Hello\r\nBcc: other@example.invalid", "Bad\u0000header"])("rejects invalid subject %s", (subject) => {

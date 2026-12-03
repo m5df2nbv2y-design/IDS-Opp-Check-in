@@ -1,32 +1,62 @@
 import { describe, expect, it } from "vitest";
 import { buildInviteEmail, buildReminderEmail } from "@/lib/check-in-email";
 
-/** IDS-branded invitations (Josh, 2026-12-03): the logo comes from the app's own address. */
+/** The redesigned IDS check-in email (Josh, 2026-12-03). Images come from the app's own address. */
 const input = {
   contactName: "Pat Example", contactEmail: "pat@example.invalid", organizationName: "Example Co",
-  opportunityCount: 2, checkInUrl: "https://checkin.example.invalid/checkin/abc", campaignId: "c", contactId: "p",
+  opportunityCount: 8, checkInUrl: "https://checkin.example.invalid/checkin/abc", campaignId: "c", contactId: "p",
 };
 
-describe("branded invitation", () => {
-  it("loads the IDS logo from the same site as the check-in link", () => {
+describe("redesigned invitation", () => {
+  it("loads the logo and footer from the same site as the check-in link", () => {
     const { html } = buildInviteEmail(input);
-    expect(html).toContain('src="https://checkin.example.invalid/brand/ids-orange-logo.png"');
+    expect(html).toContain('src="https://checkin.example.invalid/brand/email-logo.png"');
+    expect(html).toContain('src="https://checkin.example.invalid/brand/email-footer.jpg"');
     expect(html).toContain('alt="ID Sculpture"');
-    expect(html).toContain(">Review my projects</a>");
+    expect(html).toContain('alt="ID Sculpture: Play. Climb. Explore."');
+  });
+
+  it("says how many projects are the recipient's own, not the whole organization's", () => {
+    const { html, text } = buildInviteEmail(input);
+    expect(html).toContain("It's time for our bi-annual check-in. You have <strong");
+    expect(html).toContain(">8 open projects</strong> with us, and we'd like to know where each one stands.");
+    expect(html).not.toContain("Example Co");
+    expect(text).toContain("You have 8 open projects with us");
+  });
+
+  it("puts the count on the button, gives a backup link and keeps Outlook's button", () => {
+    const { html, text } = buildInviteEmail(input);
+    expect(html).toContain("Review my 8 projects &rarr;");
+    expect(html).toContain("Button not working? Open");
+    expect(html).toContain("<v:roundrect");
+    expect(html.match(/href="https:\/\/checkin\.example\.invalid\/checkin\/abc"/g)).toHaveLength(3);
+    expect(text).toContain("Review my 8 projects: https://checkin.example.invalid/checkin/abc");
+  });
+
+  it("uses one project in the singular", () => {
+    const { html } = buildInviteEmail({ ...input, opportunityCount: 1 });
+    expect(html).toContain(">1 open project</strong>");
+    expect(html).toContain("Review my project &rarr;");
   });
 
   it("brands the reminder the same way", () => {
     const { html, text } = buildReminderEmail(input);
-    expect(html).toContain("/brand/ids-orange-logo.png");
-    expect(html).toContain(">Finish my check-in</a>");
-    expect(text).toContain("ID Sculpture");
+    expect(html).toContain("/brand/email-footer.jpg");
+    expect(html).toContain("Finish my check-in &rarr;");
+    expect(text).toContain("The ID Sculpture team");
+  });
+
+  it("hides the preview line from Outlook", () => {
+    const { html } = buildInviteEmail(input);
+    expect(html).toContain("mso-hide:all");
+    expect(html).toContain("8 open projects to review. About a minute, no login needed.");
   });
 });
 
-describe("preview logo", () => {
-  it("uses the logo address the preview passes, since its placeholder link has no site", () => {
-    const { html } = buildInviteEmail({ ...input, checkInUrl: "https://example.invalid/personal-check-in", logoUrl: "/brand/ids-orange-logo.png" });
-    expect(html).toContain('src="/brand/ids-orange-logo.png"');
+describe("preview images", () => {
+  it("uses the address the preview passes, since its placeholder link has no site", () => {
+    const { html } = buildInviteEmail({ ...input, checkInUrl: "https://example.invalid/personal-check-in", assetBaseUrl: "" });
+    expect(html).toContain('src="/brand/email-logo.png"');
     expect(html).not.toContain("example.invalid/brand");
   });
 });

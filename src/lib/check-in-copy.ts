@@ -1,7 +1,7 @@
 import { brand } from "@/lib/brand";
 
 export const STANDARD_CHECK_IN_SUBJECT = `${brand.companyName} Bi-Annual Opportunity Check-In`;
-export const STANDARD_CHECK_IN_BODY = "It's time for our bi-annual opportunity check-in.\n\nWe've pulled the currently open opportunities associated with your organization.";
+export const STANDARD_CHECK_IN_BODY = "It's time for our bi-annual check-in.";
 export type EmailCopy = { mode: "standard" | "custom"; subject: string; body: string };
 export type SavedEmailCopy = { emailSubject: string | null; emailBody: string | null; emailRevision: number };
 export class DraftEmailConflictError extends Error {}

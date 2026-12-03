@@ -1,11 +1,10 @@
-import { brand } from "@/lib/brand";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
 import { buildInviteEmail } from "@/server/integrations/email/templates/check-in-email";
 import { PREVIEW_CONTACT, PREVIEW_ITEMS } from "@/lib/recipient-preview";
 
 export default function RecipientExperiencePreview() {
-  const email = buildInviteEmail({ contactName: PREVIEW_CONTACT, contactEmail: "taylor@example.invalid", organizationName: "Example Organization", opportunityCount: PREVIEW_ITEMS.length, checkInUrl: "https://example.invalid/personal-check-in", logoUrl: brand.customer.logoPath, campaignId: "preview-only", contactId: "fictional-contact" });
+  const email = buildInviteEmail({ contactName: PREVIEW_CONTACT, contactEmail: "taylor@example.invalid", organizationName: "Example Organization", opportunityCount: PREVIEW_ITEMS.length, checkInUrl: "https://example.invalid/personal-check-in", assetBaseUrl: "", campaignId: "preview-only", contactId: "fictional-contact" });
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <h1 className="text-3xl font-semibold text-ink">What your recipient sees</h1>
