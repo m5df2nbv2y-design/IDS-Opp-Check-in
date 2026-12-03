@@ -41,10 +41,10 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
       "",
       `Please take a quick moment to update their current status — ${opportunities}, about 60 seconds.`,
       "",
-      `Update your opportunities: ${input.checkInUrl}`,
+      `Review your projects: ${input.checkInUrl}`,
       "",
       "Thanks,",
-      brand.companyName,
+      brand.customer.name,
     ].join("\n"),
     html: renderEmail({
       preheader: `${opportunities} to review — about 60 seconds.`,
@@ -53,7 +53,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
         ...renderEmailHtml(body, EMAIL_BODY_STYLE),
         `Please take a quick moment to update their current status — <strong>${opportunities}</strong>. It should take about 60 seconds.`,
       ],
-      buttonLabel: "UPDATE MY OPPORTUNITIES",
+      buttonLabel: "Review my projects",
       buttonUrl: input.checkInUrl,
       footer: `This link is personal to you and expires after the check-in closes. Questions? Just reply to this email.`,
     }),
@@ -81,7 +81,7 @@ export function buildReminderEmail(input: CheckInEmailInput): OutboundEmail {
       `Finish your check-in: ${input.checkInUrl}`,
       "",
       "Thanks,",
-      brand.companyName,
+      brand.customer.name,
     ].join("\n"),
     html: renderEmail({
       preheader: `${opportunities} still waiting on you.`,
@@ -90,7 +90,7 @@ export function buildReminderEmail(input: CheckInEmailInput): OutboundEmail {
         `You haven't completed your ${brand.companyName} opportunity check-in yet.`,
         `You have <strong>${opportunities}</strong> waiting for a status update — it takes about 60 seconds.`,
       ],
-      buttonLabel: "FINISH MY CHECK-IN",
+      buttonLabel: "Finish my check-in",
       buttonUrl: input.checkInUrl,
       footer: "Already done? You can ignore this message.",
     }),
@@ -108,10 +108,10 @@ type EmailLayout = {
 
 /** Inline styles for a custom body's formatting, matching the surrounding copy. */
 const EMAIL_BODY_STYLE: EmailStyle = {
-  paragraph: `margin:0 0 16px;font-size:16px;line-height:26px;color:${brand.colors.body};`,
-  list: `margin:0 0 16px;padding-left:22px;font-size:16px;line-height:26px;color:${brand.colors.body};`,
+  paragraph: `margin:0 0 16px;font-size:16px;line-height:26px;color:${brand.customer.body};`,
+  list: `margin:0 0 16px;padding-left:22px;font-size:16px;line-height:26px;color:${brand.customer.body};`,
   item: "margin:0 0 6px;",
-  link: `color:${brand.colors.primary};`,
+  link: `color:${brand.customer.button};`,
 };
 
 /** An entry that is already a block element must not be wrapped again. */
@@ -119,7 +119,9 @@ const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 
 /** Table-based layout, inline styles — the only thing email clients agree on. */
 function renderEmail(layout: EmailLayout): string {
-  const c = brand.colors;
+  const c = brand.customer;
+  // The logo is served by the app itself, the same origin as the check-in link.
+  const logoUrl = new URL(c.logoPath, layout.buttonUrl).href;
   const paragraphs = layout.paragraphs
     .map((text) =>
       ALREADY_A_BLOCK.test(text)
@@ -135,10 +137,10 @@ function renderEmail(layout: EmailLayout): string {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.canvas};padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
       <tr>
         <td align="center">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${c.surface};border:1px solid ${c.line};border-radius:14px;overflow:hidden;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid ${c.line};border-top:4px solid ${c.orange};border-radius:14px;overflow:hidden;">
             <tr>
-              <td style="padding:28px 32px 0;">
-                <div style="font-size:13px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:${c.primary};">${brand.companyName}</div>
+              <td align="center" style="padding:28px 32px 8px;">
+                <img src="${logoUrl}" width="150" height="88" alt="${c.name}" style="display:block;width:150px;height:auto;border:0;font-size:20px;font-weight:700;color:${c.orange};" />
               </td>
             </tr>
             <tr>
@@ -149,12 +151,12 @@ function renderEmail(layout: EmailLayout): string {
             </tr>
             <tr>
               <td style="padding:12px 32px 28px;">
-                <a href="${layout.buttonUrl}" style="display:block;background:${c.primary};color:#ffffff;text-decoration:none;text-align:center;padding:17px 24px;border-radius:10px;font-size:15px;font-weight:650;letter-spacing:0.04em;">${layout.buttonLabel}</a>
+                <a href="${layout.buttonUrl}" style="display:block;background:${c.button};color:#ffffff;text-decoration:none;text-align:center;padding:16px 24px;border-radius:10px;font-size:16px;font-weight:650;">${layout.buttonLabel}</a>
               </td>
             </tr>
             <tr>
               <td style="padding:0 32px 28px;">
-                <p style="margin:0;font-size:16px;line-height:26px;color:${c.body};">Thanks,<br />${brand.companyName}</p>
+                <p style="margin:0;font-size:16px;line-height:26px;color:${c.body};">Thanks,<br />${c.name}</p>
               </td>
             </tr>
             <tr>
