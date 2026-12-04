@@ -105,7 +105,9 @@ describe("campaign draft selection", () => {
     expect((await getDraftSummary(campaignId)).selectedOpportunities).toBe(3);
 
     await setSelection({ campaignId, opportunityIds: [resolved[0].id], selected: false });
-    expect((await getDraftSummary(campaignId)).selectedOpportunities).toBe(2);
+    const summary = await getDraftSummary(campaignId);
+    expect(summary.selectedOpportunities).toBe(2);
+    expect(summary.selectedAmount).toBe(resolved[1].amount + resolved[2].amount);
   });
 
   it("survives a reload — selections are persisted, not client state", async () => {

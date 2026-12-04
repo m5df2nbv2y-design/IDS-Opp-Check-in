@@ -77,7 +77,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
           <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
             ← Dashboard
           </ButtonLink>
-          <h1 className="text-[26px] font-semibold tracking-tight text-ink">{summary.name}</h1>
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink">{summary.name}</h1>
           <p className="mt-1 text-[15px] text-muted">
             {summary.period} · launched {formatDay(summary.startedAt ?? summary.createdAt)}
             {summary.completedAt ? ` · closed ${formatDay(summary.completedAt)}` : ""}

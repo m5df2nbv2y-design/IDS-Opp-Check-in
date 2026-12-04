@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AdminNav } from "@/components/admin/admin-nav";
+import { AdminBreadcrumb, AdminNav } from "@/components/admin/admin-nav";
 import { SignOutButton } from "@/components/admin/sign-out-button";
 import Image from "next/image";
 import { brand } from "@/lib/brand";
@@ -32,24 +32,39 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const demo = salesforce.info.simulated;
 
   return (
-    <div className="ids-admin min-h-dvh bg-canvas">
+    <div className="ids-admin min-h-dvh bg-canvas text-ink">
       <aside className="ids-sidebar">
-        <Link href="/admin" aria-label="IDS dashboard" className="mx-6 mt-6 flex justify-center rounded-xl bg-white p-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={766} height={385} className="h-auto w-36" /></Link>
-        <p className="px-6 pb-6 pt-4 text-sm font-semibold text-white">{brand.productName}</p>
+        <div className="px-5 pt-6">
+          <Link href="/admin" aria-label="IDS dashboard" className="block rounded-lg bg-white px-4 py-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={766} height={385} priority className="mx-auto h-auto w-32" /></Link>
+          <p className="mb-4 mt-5 px-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">{brand.productName}</p>
+        </div>
         <AdminNav />
-        <p className="mt-auto px-6 py-8 text-xs leading-relaxed text-white/65">Designed to inspire.<br />Built to last.</p>
+        <div className="mt-auto border-t border-white/10 px-5 py-4">
+          <p className="truncate text-[12px] text-white/80" title={admin.email ?? admin.name ?? undefined}>{admin.email ?? admin.name}</p>
+          <SignOutButton />
+        </div>
       </aside>
       <div className="ids-admin-body">
-        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-white px-4 py-5 sm:px-8">
-          <Link href="/admin" className="text-sm font-semibold text-ink">IDS / Opportunity Check-In</Link>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <span className="rounded-full bg-brand-soft px-3 py-2 font-medium text-brand">{demo ? "Salesforce simulated" : "Salesforce catalog"} · {email.info.simulated ? "Email simulated" : "Email live"}</span>
-            <span className="break-all text-muted">{admin.email ?? admin.name}</span><SignOutButton />
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur sm:px-8">
+          <AdminBreadcrumb />
+          <div className="flex flex-wrap items-center gap-2 text-[12px]">
+            <StatusPill live={!demo} label={demo ? "Salesforce simulated" : "Salesforce live"} />
+            <StatusPill live={!email.info.simulated} label={email.info.simulated ? "Email simulated" : "Email live"} />
           </div>
         </header>
         <div className="ids-mobile-nav"><AdminNav /></div>
-        <main id="admin-content" className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8">{children}</main>
+        <main id="admin-content" className="mx-auto w-full max-w-[1180px] px-4 pb-10 pt-7 sm:px-8">{children}</main>
       </div>
     </div>
+  );
+}
+
+function StatusPill({ live, label }: { live: boolean; label: string }) {
+  const tone = live ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-800";
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-medium ${tone}`}>
+      <span className={`size-1.5 rounded-full ${live ? "bg-emerald-500" : "bg-amber-500"}`} />
+      {label}
+    </span>
   );
 }

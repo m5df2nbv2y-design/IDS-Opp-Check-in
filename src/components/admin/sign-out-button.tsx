@@ -10,7 +10,7 @@ export function SignOutButton() {
     >
       <button
         type="submit"
-        className="rounded-lg px-2 py-1 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+        className="mt-0.5 text-[12px] text-white/50 transition-colors hover:text-white"
       >
         Sign out
       </button>

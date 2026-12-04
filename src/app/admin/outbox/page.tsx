@@ -27,7 +27,7 @@ export default async function OutboxPage({ searchParams }: PageProps<"/admin/out
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Outbox</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Outbox</h1>
         <p className="mt-1 text-[15px] text-muted">
           {provider.info.simulated
             ? "Every check-in email, captured instead of delivered. Open one to see exactly what the external contact receives — and to walk through their check-in."

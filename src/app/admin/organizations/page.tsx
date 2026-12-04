@@ -1,10 +1,9 @@
 import { refreshCatalogAction } from "../actions";
 import { ActionButton } from "@/components/admin/action-button";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
-import { AccountTypeBadge, Card, EmptyState } from "@/components/ui/primitives";
+import { AccountTypeBadge, Card, EmptyState, StageBadge } from "@/components/ui/primitives";
 import { accountTypeLabel } from "@/lib/account-types";
 import { formatAmount, pluralize } from "@/lib/format";
-import { stageLabel } from "@/lib/stages";
 import { RESOLUTION_REASON_LABELS, type ResolutionReason } from "@/server/services/recipient-resolution-service";
 import { getSalesforceService } from "@/server/integrations/salesforce";
 import { getLastCatalogRefresh, listOrganizations } from "@/server/services/catalog-service";
@@ -26,19 +25,17 @@ export default async function OrganizationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Organizations</h1>
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink">Organizations</h1>
           <p className="mt-1 text-[15px] text-muted">
             {withOpportunities.length} {pluralize(withOpportunities.length, "organization")} ·{" "}
             {total} open {pluralize(total, "opportunity", "opportunities")} cached from{" "}
             {provider.info.label}
           </p>
-        </div>
-        <div className="text-right">
-          <ActionButton action={refreshCatalogAction} pendingLabel="Refreshing…">
-            Refresh from Salesforce
-          </ActionButton>
           <LastRefreshed last={lastRefresh} />
         </div>
+        <ActionButton action={refreshCatalogAction} pendingLabel="Refreshing…" size="sm">
+          ↻ Refresh from Salesforce
+        </ActionButton>
       </div>
 
       {withOpportunities.length === 0 ? (
@@ -122,9 +119,7 @@ export default async function OrganizationsPage() {
                           <span className="tabular-nums text-body">
                             {formatAmount(opportunity.amount)}
                           </span>
-                          <span className="rounded-full border border-line bg-canvas px-2.5 py-1 font-medium text-body">
-                            {stageLabel(opportunity.currentStage)}
-                          </span>
+                          <StageBadge stage={opportunity.currentStage} />
                           <span className="text-muted">IDS: {opportunity.internalRep.name}</span>
                           <a
                             href={opportunity.salesforceUrl}

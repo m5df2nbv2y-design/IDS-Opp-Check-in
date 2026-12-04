@@ -1,7 +1,6 @@
 import { ButtonLink } from "@/components/ui/button";
-import { Card, EmptyState } from "@/components/ui/primitives";
+import { Card, EmptyState, StageBadge } from "@/components/ui/primitives";
 import { formatAmount, pluralize } from "@/lib/format";
-import { stageLabel } from "@/lib/stages";
 import {
   DRIFT_REASON_LABELS,
   getDraftSummary,
@@ -65,7 +64,7 @@ export default async function ReviewPage() {
         <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
           ← Back to selection
         </ButtonLink>
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Review &amp; confirm</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Review &amp; confirm</h1>
         <p className="mt-1 text-[15px] text-muted">{summary.campaignName}</p>
       </div>
 
@@ -123,9 +122,7 @@ export default async function ReviewPage() {
                   >
                     <ReviewOpportunityCheckbox id={opportunity.id} name={opportunity.name} />
                     <span>{opportunity.name}</span>
-                    <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
-                      {stageLabel(opportunity.stage)}
-                    </span>
+                    <StageBadge stage={opportunity.stage} />
                     <span className="tabular-nums text-muted">
                       {formatAmount(opportunity.amount)}
                     </span>

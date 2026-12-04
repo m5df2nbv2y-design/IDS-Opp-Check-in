@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import AdminDashboardPage from "@/app/admin/page";
 import { launchCampaignAndCollectTokens, resetDatabase } from "./fixtures";
 
-/** Sent campaigns sit at the top of the dashboard, above the opportunity queue (Josh, 2026-11-19). */
+/** Sent campaigns sit near the top of the dashboard, above the opportunity queue (Josh, 2026-11-19; "Recent campaigns" since the 4 Dec redesign). */
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/server/auth/config", () => ({ auth: async () => session.current, DEV_BYPASS_ENABLED: false }));
@@ -29,13 +29,13 @@ describe("dashboard layout", () => {
   it("shows Sent campaigns above the opportunity queue", async () => {
     await launchCampaignAndCollectTokens("Spring Check-In");
     const html = await render();
-    const sent = html.indexOf("Sent campaigns");
+    const sent = html.indexOf("Recent campaigns");
     expect(sent).toBeGreaterThan(-1);
     expect(sent).toBeLessThan(html.indexOf("Your opportunity queue"));
     expect(html).toContain("Spring Check-In");
   });
 
-  it("shows no Sent campaigns section before anything is sent", async () => {
-    expect(await render()).not.toContain("Sent campaigns");
+  it("says no campaigns have been sent before anything is sent", async () => {
+    expect(await render()).toContain("No campaigns sent yet.");
   });
 });

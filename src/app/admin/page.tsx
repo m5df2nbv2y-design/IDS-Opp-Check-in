@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { refreshDiscoveryAction } from "./actions";
 import { AccountSelectionList } from "@/components/admin/account-selection-list";
 import { ActionButton } from "@/components/admin/action-button";
@@ -7,8 +6,9 @@ import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { SelectionBar } from "@/components/admin/selection-bar";
 import { SelectionFilters } from "@/components/admin/selection-filters";
 import { SignalList, type SignalListItem } from "@/components/admin/signal-list";
-import { Card, EmptyState, StatTile } from "@/components/ui/primitives";
-import { formatDay, pluralize } from "@/lib/format";
+import { Card, StatTile } from "@/components/ui/primitives";
+import { formatCompactAmount, formatDay, pluralize } from "@/lib/format";
+import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 import {
   getDraftSummary,
   getOrCreateDraft,
@@ -98,115 +98,169 @@ export default async function AdminDashboardPage({
     })),
   );
 
+  // Status tabs keep every other filter; only the status changes.
   function statusHref(status: string) {
     const query = new URLSearchParams();
-    if (filters.search) query.set("q", filters.search);
-    if (filters.ownerId) query.set("owner", filters.ownerId);
-    for (const stage of filters.stages) query.append("stage", stage);
+    for (const [key, value] of Object.entries(params)) {
+      if (key === "status") continue;
+      for (const entry of [value ?? []].flat()) query.append(key, entry);
+    }
     if (status) query.set("status", status);
-    return `/admin?${query.toString()}`;
+    const qs = query.toString();
+    return qs ? `/admin?${qs}` : "/admin";
   }
 
+  const shownRows = accounts.flatMap((account) => account.opportunities);
+  const shownValue = shownRows.reduce((sum, row) => sum + row.amount, 0);
+  const byStage = OPEN_PIPELINE_STAGES.map((stage) => ({
+    label: stage.label,
+    value: shownRows.filter((row) => row.currentStage === stage.value).reduce((sum, row) => sum + row.amount, 0),
+  }));
+  const maxStage = Math.max(1, ...byStage.map((stage) => stage.value));
+  const activeStatus = typeof params.status === "string" ? params.status : "";
+  const tabs = [
+    { status: "", label: "All", count: shownOpportunities },
+    { status: "eligible", label: "Ready", count: shownSendable },
+    { status: "selected", label: "Selected", count: summary.selectedOpportunities },
+    { status: "needs_attention", label: "Needs attention", count: shownNeedsAttention },
+  ];
+
   return (
-    <div className="space-y-6 pb-40">
-      <section className="ids-hero">
-        <Image src="/brand/ids-login-background.jpg" alt="" fill sizes="(min-width: 1024px) 80vw, 100vw" className="object-cover" priority />
-        <div className="p-6 text-white sm:p-8"><p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/80">IDS Opportunity Check-In</p><h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Keep good projects moving.</h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-white/90">Choose the opportunities you want to check in on, review the recipients, then confirm when you’re ready.</p></div>
-      </section>
+    <div className="space-y-6 pb-32">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink">Opportunity queue</h1>
+          <LastRefreshed last={lastRefresh} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ActionButton action={refreshDiscoveryAction} pendingLabel="Refreshing…" variant="secondary" size="sm">
+            ↻ Refresh from Salesforce
+          </ActionButton>
+          {summary.selectedOpportunities > 0 ? (
+            <Link href="/admin/campaigns/review" className="inline-flex h-9 items-center rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm hover:bg-brand-dark">
+              Review {summary.selectedOpportunities} {pluralize(summary.selectedOpportunities, "check-in")} →
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
       {problems.length > 0 ? (
-        <section aria-label="Problems to fix" className="rounded-card border border-danger/25 bg-danger-soft px-5 py-4">
-          <h2 className="text-[15px] font-semibold text-danger">Problems to fix</h2>
-          <ul className="mt-2 space-y-1 text-[14px] text-body">
-            {problems.map((p) => (
-              <li key={p.campaignId}>
-                <Link href={`/admin/campaigns/${p.campaignId}`} className="font-semibold text-ink underline">{p.campaignName}</Link>
+        <section aria-label="Problems to fix" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+          <span aria-hidden className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">!</span>
+          <div>
+            <h2 className="inline font-semibold">{problems.length} {pluralize(problems.length, "campaign")} with problems to fix. </h2>
+            {problems.map((p, index) => (
+              <span key={p.campaignId}>
+                {index > 0 ? "; " : ""}
+                <Link href={`/admin/campaigns/${p.campaignId}`} className="font-semibold underline">{p.campaignName}</Link>
                 {": "}
                 {[
                   p.salesforce ? `${p.salesforce} Salesforce ${pluralize(p.salesforce, "update")} failed or unconfirmed` : null,
                   p.invitations ? `${p.invitations} ${pluralize(p.invitations, "invitation")} failed or unknown` : null,
                 ].filter(Boolean).join(" · ")}
-              </li>
+              </span>
             ))}
-          </ul>
+          </div>
         </section>
       ) : null}
-      {sent.length > 0 ? (
-        <section aria-label="Sent campaigns" className="space-y-3">
-          <h2 className="text-[17px] font-semibold tracking-tight text-ink">Sent campaigns</h2>
-          <Card className="divide-y divide-line">
-            {sent.map((campaign) => (
-              <Link
-                key={campaign.id}
-                href={`/admin/campaigns/${campaign.id}`}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-canvas"
-              >
-                <div>
-                  <div className="font-semibold text-ink">{campaign.name}</div>
-                  <div className="text-[13px] text-muted">
-                    {campaign.recipientCount} contacts · {campaign.opportunityCount} opportunities ·{" "}
-                    {formatDay(campaign.startedAt ?? campaign.createdAt)}
-                  </div>
-                </div>
-                <div className="text-[13px] font-medium text-muted">
-                  {campaign.completedCount} of {campaign.recipientCount} complete
-                </div>
-              </Link>
-            ))}
-          </Card>
-        </section>
-      ) : null}
-      <ol aria-label="Check-in workflow" className="ids-workflow"><li><span>1</span> Choose opportunities</li><li><span>2</span> Review recipients</li><li><span>3</span> Confirm sending</li></ol>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-[24px] font-semibold tracking-tight text-ink">Your opportunity queue</h2>
-          <p className="mt-1 max-w-2xl text-[15px] text-muted">
-            Review the opportunities discovered in Salesforce and choose which ones to
-            contact. Nothing is sent until you select it and confirm.
-          </p>
-        </div>
-        <div className="text-right">
-          <ActionButton action={refreshDiscoveryAction} pendingLabel="Refreshing…">
-            Refresh from Salesforce
-          </ActionButton>
-          <LastRefreshed last={lastRefresh} />
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Link href={statusHref("")} className="rounded-card"><StatTile
-          label={filtered ? "Shown (filtered)" : "Open opportunities"}
-          value={shownOpportunities}
-          hint={`${accounts.length} ${pluralize(accounts.length, "account")}`}
+          label={filtered ? "Pipeline shown (filtered)" : "Open pipeline"}
+          value={formatCompactAmount(shownValue)}
+          hint={`${shownOpportunities} ${pluralize(shownOpportunities, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
         /></Link>
-        <Link href={statusHref("eligible")} className="rounded-card"><StatTile label="Ready to select" value={shownSendable} /></Link>
+        <Link href={statusHref("eligible")} className="rounded-card"><StatTile
+          label="Ready to select"
+          value={shownSendable}
+          progress={shownOpportunities ? shownSendable / shownOpportunities : 0}
+          hint={shownOpportunities ? `${Math.round((shownSendable / shownOpportunities) * 100)}% have a reachable contact` : undefined}
+        /></Link>
         <Link href={statusHref("needs_attention")} className="rounded-card"><StatTile
           label="Needs attention"
           value={shownNeedsAttention}
-          tone={shownNeedsAttention > 0 ? "danger" : "default"}
-          hint="no recipient — not sendable"
+          tone={shownNeedsAttention > 0 ? "warning" : "default"}
+          hint="No recipient, not sendable"
         /></Link>
         <Link href={statusHref("selected")} className="rounded-card"><StatTile
           label="Selected"
           value={summary.selectedOpportunities}
-          tone={summary.selectedOpportunities > 0 ? "success" : "default"}
-          hint={`${summary.selectedContacts} ${pluralize(summary.selectedContacts, "contact")}`}
+          tone={summary.selectedOpportunities > 0 ? "brand" : "default"}
+          hint={`${formatCompactAmount(summary.selectedAmount)} · ${summary.selectedContacts} ${pluralize(summary.selectedContacts, "contact")}`}
         /></Link>
       </div>
 
-      <section aria-label="Find opportunities" className="rounded-card border border-line bg-surface p-4"><SelectionFilters owners={owners} /></section>
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="p-5 lg:col-span-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-ink">Pipeline by stage</h2>
+            <span className="text-[12px] text-muted">{filtered ? "Open value shown" : "Open value"}</span>
+          </div>
+          <ul className="mt-4 space-y-2.5 text-[13px]">
+            {byStage.map((stage) => (
+              <li key={stage.label} className="flex items-center gap-3">
+                <div className="relative h-8 flex-1 overflow-hidden rounded bg-canvas">
+                  <div className="absolute inset-y-0 left-0 rounded bg-brand/15" style={{ width: `${(stage.value / maxStage) * 100}%` }} />
+                  <span className="absolute inset-y-0 left-3 flex items-center font-medium text-ink">{stage.label}</span>
+                </div>
+                <span className="w-20 text-right font-medium tabular-nums text-ink">{formatCompactAmount(stage.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card className="p-5 lg:col-span-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-ink">Recent campaigns</h2>
+            <Link href="/admin/analytics" className="text-[12px] font-semibold text-brand hover:underline">Results</Link>
+          </div>
+          {sent.length === 0 ? (
+            <p className="mt-3 text-[13px] text-muted">No campaigns sent yet.</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-line text-[13px]">
+              {sent.slice(0, 4).map((campaign) => (
+                <li key={campaign.id}>
+                  <Link href={`/admin/campaigns/${campaign.id}`} className="block py-3 hover:opacity-80">
+                    <div className="flex justify-between gap-3"><span className="font-medium text-ink">{campaign.name}</span><span className="tabular-nums text-muted">{campaign.completedCount} / {campaign.recipientCount}</span></div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${campaign.recipientCount ? (campaign.completedCount / campaign.recipientCount) * 100 : 0}%` }} /></div>
+                    <p className="mt-1.5 text-[12px] text-muted">{campaign.opportunityCount} opportunities · {formatDay(campaign.startedAt ?? campaign.createdAt)}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
 
-      {accounts.length === 0 ? (
-        <EmptyState
-          title={filtered ? "Nothing matches those filters" : "No open opportunities"}
-          body={
-            filtered
-              ? "Try a different search term, owner, or status."
-              : "Refresh from Salesforce to pull the current open opportunities and resolve their recipients."
-          }
-        />
-      ) : (
-        <AccountSelectionList accounts={accounts} />
-      )}
+      <Card as="section" className="overflow-hidden">
+        <h2 className="sr-only">Your opportunity queue</h2>
+        <nav aria-label="Queue status" className="border-b border-line px-5 py-3.5">
+          <div className="inline-flex flex-wrap rounded-md border border-line bg-canvas p-0.5 text-[13px]">
+            {tabs.map((tab) => (
+              <Link
+                key={tab.status}
+                href={statusHref(tab.status)}
+                aria-current={activeStatus === tab.status ? "page" : undefined}
+                className={`rounded px-3 py-1 ${activeStatus === tab.status ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              >
+                {tab.label} <span className="tabular-nums text-muted">{tab.count}</span>
+              </Link>
+            ))}
+          </div>
+        </nav>
+        <div className="border-b border-line bg-canvas/50 px-5 py-3"><SelectionFilters owners={owners} /></div>
+        {accounts.length === 0 ? (
+          <div className="px-6 py-12 text-center">
+            <p className="text-base font-semibold text-ink">{filtered ? "Nothing matches those filters" : "No open opportunities"}</p>
+            <p className="mx-auto mt-1.5 max-w-md text-sm text-muted">
+              {filtered
+                ? "Try a different search term, owner, or status."
+                : "Refresh from Salesforce to pull the current open opportunities and resolve their recipients."}
+            </p>
+          </div>
+        ) : (
+          <AccountSelectionList accounts={accounts} />
+        )}
+      </Card>
 
       {signalItems.length > 0 ? (
         <section className="space-y-3 pt-2">
