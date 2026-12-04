@@ -36,8 +36,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
         <Image
           src="/brand/ids-orange-logo.png"
           alt="ID Sculpture"
-          width={219}
-          height={128}
+          width={766}
+          height={385}
           priority
           className="mx-auto h-auto w-[190px]"
         />
