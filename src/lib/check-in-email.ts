@@ -150,7 +150,12 @@ const ALREADY_A_BLOCK = /^<(p|ul|ol)[\s>]/i;
 const EMAIL_STYLE = `:root { color-scheme: light only; supported-color-schemes: light only; }
 @media (max-width:560px) {
   .pad { padding-left:24px !important; padding-right:24px !important; }
+  .kpi-v { font-size:16px !important; line-height:22px !important; }
+  .kpi { padding:10px 10px !important; }
 }`;
+
+/** Tremor-style page behind the card: a light grey canvas so the white card reads as a card. */
+const CANVAS = "#F4F4F5";
 
 /**
  * Table-based layout with inline styles: the only thing email clients agree on.
@@ -167,8 +172,10 @@ function renderEmail(layout: EmailLayout): string {
         : `<p style="margin:0 0 14px;font-size:16px;line-height:25px;color:${c.body};">${text}</p>`,
     )
     .join("");
-  const fact = (value: string, label: string, divider: boolean) =>
-    `<td align="center" width="33%" style="padding:14px 8px;font-size:14px;line-height:20px;${divider ? `border-left:1px solid ${c.line};` : ""}" class="${divider ? "divider" : ""}"><div class="ink" style="font-size:20px;font-weight:700;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
+  // One KPI tile per fact, Tremor style: bordered box, value over a muted label, gaps between.
+  const fact = (value: string, label: string) =>
+    `<td width="32%" valign="top" class="kpi" style="padding:12px 14px;background:#FAFAFA;border:1px solid ${c.line};border-radius:8px;font-size:13px;line-height:18px;"><div class="ink kpi-v" style="font-size:18px;line-height:24px;font-weight:600;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
+  const gap = `<td width="2%" style="font-size:0;line-height:0;">&nbsp;</td>`;
   const shortUrl = layout.buttonUrl.replace(/^https?:\/\//, "");
 
   return `<!doctype html>
@@ -180,14 +187,14 @@ function renderEmail(layout: EmailLayout): string {
 <meta name="supported-color-schemes" content="light only">
 <style>${EMAIL_STYLE}</style>
 </head>
-<body style="margin:0;padding:0;background:${c.canvas};">
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${c.canvas};opacity:0;">${escapeHtml(layout.preheader)}</div>
-  <table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${c.canvas};">
+<body style="margin:0;padding:0;background:${CANVAS};">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${CANVAS};opacity:0;">${escapeHtml(layout.preheader)}</div>
+  <table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${CANVAS}" style="background:${CANVAS};">
     <tr>
       <td align="center" style="padding:32px 12px;">
         <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
         <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-          <tr><td height="6" bgcolor="${c.orange}" style="height:6px;line-height:6px;font-size:6px;background:${c.orange};background-image:linear-gradient(${c.orange},${c.orange});border-radius:12px 12px 0 0;">&nbsp;</td></tr>
+          <tr><td height="4" bgcolor="${c.orange}" style="height:4px;line-height:4px;font-size:4px;background:${c.orange};background-image:linear-gradient(${c.orange},${c.orange});border-radius:12px 12px 0 0;">&nbsp;</td></tr>
           <tr>
             <td align="center" class="pad" style="padding:28px 40px 4px;">
               <img src="${base}${LOGO_PATH}" width="200" height="103" alt="${c.name}" style="display:block;width:200px;height:103px;border:0;outline:none;text-decoration:none;font-size:18px;font-weight:700;color:${c.orange};">
@@ -195,14 +202,14 @@ function renderEmail(layout: EmailLayout): string {
           </tr>
           <tr>
             <td class="pad body" style="padding:24px 40px 8px;">
-              <h1 class="ink" style="margin:0 0 14px;font-size:22px;line-height:30px;font-weight:700;color:${c.ink};">${layout.heading}</h1>
+              <h1 class="ink" style="margin:0 0 12px;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-0.2px;color:${c.ink};">${layout.heading}</h1>
               ${paragraphs}
             </td>
           </tr>
           <tr>
             <td class="pad" style="padding:8px 40px 24px;">
-              <table role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FAFAFA;border:1px solid ${c.line};border-radius:10px;">
-                <tr>${fact(String(layout.count), pluralize(layout.count, "open project", "open projects"), false)}${fact("~1 min", "to finish", true)}${fact("No login", "needed", true)}</tr>
+              <table role="presentation" class="facts" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>${fact(String(layout.count), pluralize(layout.count, "open project", "open projects"))}${gap}${fact("~1 min", "to finish")}${gap}${fact("No login", "needed")}</tr>
               </table>
             </td>
           </tr>
@@ -214,7 +221,7 @@ function renderEmail(layout: EmailLayout): string {
               <!--[if !mso]><!-->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
                 <td align="center" bgcolor="${c.button}" style="background:${c.button};background-image:linear-gradient(${c.button},${c.button});border-radius:8px;">
-                  <a href="${layout.buttonUrl}" style="display:block;padding:15px 24px;font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${layout.buttonLabel} &rarr;</a>
+                  <a href="${layout.buttonUrl}" style="display:block;padding:14px 24px;font-size:16px;line-height:22px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${layout.buttonLabel} &rarr;</a>
                 </td>
               </tr></table>
               <!--<![endif]-->
@@ -232,7 +239,7 @@ function renderEmail(layout: EmailLayout): string {
           </tr>
           <tr>
             <td class="pad" style="padding:0 40px 22px;">
-              <p class="muted" style="margin:0;font-size:12px;line-height:18px;color:${c.muted};">${layout.note}</p>
+              <p class="muted" style="margin:0;padding-top:16px;border-top:1px solid ${c.line};font-size:12px;line-height:18px;color:${c.muted};">${layout.note}</p>
             </td>
           </tr>
           <tr>
