@@ -7,14 +7,8 @@ import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 
 type Owner = { id: string; name: string; count: number };
 
-const STATUS_OPTIONS = [
-  { value: "all", label: "All opportunities" },
-  { value: "eligible", label: "Ready to select" },
-  { value: "selected", label: "Selected only" },
-  { value: "needs_attention", label: "Needs attention" },
-];
-
-const fieldClass = "h-10 rounded-xl border border-line bg-surface px-3 text-[14px] text-ink focus:border-brand focus:outline-none";
+const fieldClass = "h-8 rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15";
+const labelClass = "flex items-center gap-1.5 text-[12px] font-medium text-muted";
 
 /**
  * Turns the submitted form into the dashboard's URL query. Blank and "all"
@@ -57,19 +51,19 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         event.preventDefault();
         go(filterQuery(new FormData(event.currentTarget)));
       }}
-      className="ids-filters flex flex-wrap items-end gap-3"
+      className="ids-filters flex flex-wrap items-center gap-2"
     >
-      <label className="min-w-0 basis-full flex-1 text-xs font-semibold text-muted sm:basis-auto">Search
+      <label className="min-w-0 basis-full flex-1 sm:basis-auto"><span className="sr-only">Search</span>
       <input
         type="search"
         name="q"
         defaultValue={params.get("q") ?? ""}
         placeholder="Search account, opportunity, contact or email…"
         aria-label="Search accounts, opportunities and contacts"
-        className={`${fieldClass} min-w-0 basis-full flex-1 px-3.5 placeholder:text-muted/70 sm:min-w-[19rem] sm:basis-auto`}
+        className={`${fieldClass} w-full min-w-0 placeholder:text-muted/70 sm:min-w-[17rem]`}
       /></label>
 
-      <label className="text-xs font-semibold text-muted">Owner<select name="owner" defaultValue={params.get("owner") ?? "all"} onChange={applyNow} aria-label="Filter by opportunity owner" className={fieldClass}>
+      <label className={labelClass}>Owner<select name="owner" defaultValue={params.get("owner") ?? "all"} onChange={applyNow} aria-label="Filter by opportunity owner" className={fieldClass}>
         <option value="all">All owners</option>
         {owners.map((entry) => (
           <option key={entry.id} value={entry.id}>
@@ -78,20 +72,15 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         ))}
       </select></label>
 
-      <label className="text-xs font-semibold text-muted">Status<select name="status" defaultValue={params.get("status") ?? "all"} onChange={applyNow} aria-label="Filter by resolution status" className={fieldClass}>
-        {STATUS_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select></label>
+      {/* Status is chosen with the tabs above the queue; kept here so Search preserves it. */}
+      <input type="hidden" name="status" value={params.get("status") ?? ""} />
 
       {/* Any number of stages; none ticked means every stage (Josh, 2026-11-30). */}
-      <fieldset className="text-xs font-semibold text-muted">
-        <legend>Stage</legend>
-        <div className="flex h-10 flex-wrap items-center gap-1.5">
+      <fieldset className="flex flex-wrap items-center gap-1.5">
+        <legend className="sr-only">Stage</legend>
+        <div className="flex flex-wrap items-center gap-1.5">
           {OPEN_PIPELINE_STAGES.map((stage) => (
-            <label key={stage.value} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-[13px] font-medium text-ink has-[:checked]:border-brand has-[:checked]:bg-brand/10">
+            <label key={stage.value} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[13px] text-body has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:font-semibold has-[:checked]:text-brand-dark">
               <input
                 type="checkbox"
                 name="stage"
@@ -114,7 +103,7 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         removes a selected opportunity — the selection bar keeps reporting the
         campaign-wide total, including rows this filter is hiding.
       */}
-      <label className="text-xs font-semibold text-muted">SF modified from<input
+      <label className={labelClass}>SF modified<input
         type="date"
         name="mfrom"
         defaultValue={params.get("mfrom") ?? ""}
@@ -122,7 +111,7 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         className={fieldClass}
       /></label>
 
-      <label className="text-xs font-semibold text-muted">to<input
+      <label className={labelClass}>to<input
         type="date"
         name="mto"
         defaultValue={params.get("mto") ?? ""}
@@ -130,13 +119,13 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
         className={fieldClass}
       /></label>
 
-      <label className="text-xs font-semibold text-muted">Sort<select name="sort" defaultValue={params.get("sort") ?? "all"} aria-label="Sort by Salesforce modification date" className={fieldClass}>
+      <label className={labelClass}>Sort<select name="sort" defaultValue={params.get("sort") ?? "all"} aria-label="Sort by Salesforce modification date" className={fieldClass}>
         <option value="all">Account order</option>
         <option value="modified_desc">Modified — newest first</option>
         <option value="modified_asc">Modified — oldest first</option>
       </select></label>
 
-      <label className="flex h-10 items-center gap-2 text-xs font-semibold text-muted">
+      <label className={labelClass}>
         <input
           type="checkbox"
           name="munknown"
@@ -152,12 +141,12 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
           <button
             type="button"
             onClick={() => go("")}
-            className="h-10 rounded-xl px-3 text-[13px] font-medium text-muted transition-colors hover:text-ink"
+            className="h-8 px-2 text-[12px] font-semibold text-muted transition-colors hover:text-ink"
           >
             Clear filters
           </button>
         ) : null}
-        <Button type="submit" disabled={pending}>{pending ? "Searching…" : "Search"}</Button>
+        <Button type="submit" size="sm" disabled={pending}>{pending ? "Searching…" : "Search"}</Button>
       </div>
     </form>
   );

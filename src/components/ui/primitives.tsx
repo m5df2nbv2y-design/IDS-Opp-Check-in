@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { brand } from "@/lib/brand";
+import { stageLabel } from "@/lib/stages";
 import type { RecipientStatus } from "@/server/services/campaign-service";
 
 export function Card({
@@ -11,7 +12,7 @@ export function Card({
   className?: string;
   as?: "div" | "section" | "article" | "li";
 }) {
-  return <Tag className={`rounded-card border border-line bg-surface ${className}`}>{children}</Tag>;
+  return <Tag className={`rounded-card border border-line bg-surface shadow-[0_1px_2px_rgba(31,37,47,0.04)] ${className}`}>{children}</Tag>;
 }
 
 export function Wordmark({ subdued = false }: { subdued?: boolean }) {
@@ -68,6 +69,22 @@ export function SyncStatusBadge({ status }: { status: string }) {
   );
 }
 
+const STAGE_TONES: Record<string, string> = {
+  QUALIFICATION: "bg-slate-50 text-slate-700 ring-slate-200",
+  PROPOSAL: "bg-sky-50 text-sky-700 ring-sky-100",
+  SPECIFIED: "bg-indigo-50 text-indigo-700 ring-indigo-100",
+  NEGOTIATION: "bg-amber-50 text-amber-700 ring-amber-100",
+};
+
+/** One colour per open stage, the same on every admin page. */
+export function StageBadge({ stage }: { stage: string }) {
+  return (
+    <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-medium ring-1 ${STAGE_TONES[stage] ?? STAGE_TONES.QUALIFICATION}`}>
+      {stageLabel(stage)}
+    </span>
+  );
+}
+
 export function AccountTypeBadge({ label }: { label: string }) {
   return (
     <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted whitespace-nowrap">
@@ -115,26 +132,35 @@ export function StatTile({
   value,
   hint,
   tone = "default",
+  progress,
 }: {
   label: string;
   value: string | number;
   hint?: string;
-  tone?: "default" | "success" | "warning" | "danger";
+  tone?: "default" | "brand" | "success" | "warning" | "danger";
+  /** 0–1: draws a thin bar under the value. */
+  progress?: number;
 }) {
   const toneClass = {
     default: "text-ink",
+    brand: "text-brand",
     success: "text-success",
     warning: "text-warning",
     danger: "text-danger",
   }[tone];
 
   return (
-    <Card className="px-5 py-4">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</div>
-      <div className={`mt-1.5 text-3xl font-semibold tracking-tight tabular-nums ${toneClass}`}>
+    <Card className={`p-5 ${tone === "brand" ? "border-brand/40 ring-1 ring-brand/15" : ""}`}>
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className={`mt-1 text-[26px] font-semibold leading-tight tracking-tight tabular-nums ${toneClass}`}>
         {value}
       </div>
-      {hint ? <div className="mt-1 text-[13px] text-muted">{hint}</div> : null}
+      {progress !== undefined ? (
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-canvas">
+          <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%` }} />
+        </div>
+      ) : null}
+      {hint ? <div className={`${progress !== undefined ? "mt-1.5" : "mt-1"} text-[12px] text-muted`}>{hint}</div> : null}
     </Card>
   );
 }
@@ -166,12 +192,12 @@ export function ValueTile({
   }[tone];
 
   return (
-    <Card className="px-5 py-4">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</div>
-      <div className={`mt-1.5 text-3xl font-semibold tracking-tight tabular-nums ${toneClass}`}>
+    <Card className="p-5">
+      <div className="text-[13px] text-muted">{label}</div>
+      <div className={`mt-1 text-[26px] font-semibold leading-tight tracking-tight tabular-nums ${toneClass}`}>
         {value}
       </div>
-      <div className="mt-1 text-[13px] text-muted">
+      <div className="mt-1 text-[12px] text-muted">
         <span className="tabular-nums">{count ?? "—"}</span>{" "}
         {count === 1 ? "opportunity" : "opportunities"}
         {hint ? ` · ${hint}` : ""}

@@ -30,7 +30,7 @@ export default async function AuditPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Audit trail</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Audit trail</h1>
         <p className="mt-1 text-[15px] text-muted">
           Every invitation, response, and Salesforce write, in order. This is the record to check
           when someone asks why a stage changed.

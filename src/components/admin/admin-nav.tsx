@@ -37,3 +37,18 @@ export function AdminNav() {
     </nav>
   );
 }
+
+/** "IDS / Page" for the top bar; nested pages (a campaign, the review) name their tab. */
+export function AdminBreadcrumb() {
+  const pathname = usePathname();
+  const page = pathname.startsWith("/admin/campaigns")
+    ? "Campaigns"
+    : LINKS.find((link) => (link.exact ? pathname === link.href : pathname.startsWith(link.href)))?.label ?? "Dashboard";
+  return (
+    <span className="text-[13px] text-muted">
+      <Link href="/admin" className="hover:text-ink">IDS</Link>
+      <span className="mx-1.5 text-line-strong">/</span>
+      <span className="font-medium text-ink">{page}</span>
+    </span>
+  );
+}

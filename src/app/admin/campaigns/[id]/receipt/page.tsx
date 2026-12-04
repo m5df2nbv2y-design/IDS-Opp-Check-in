@@ -23,7 +23,7 @@ export default async function SendingReceipt({ params }: PageProps<"/admin/campa
   const opportunities = rows.reduce((sum, { recipient }) => sum + recipient.items.length, 0);
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div><h1 className="text-3xl font-semibold tracking-tight text-ink">Sending results</h1><p className="mt-2 text-sm text-muted">{campaign.name} · {opportunities} opportunities · {rows.length} contacts</p></div>
+      <div><h1 className="text-[24px] font-semibold tracking-tight text-ink">Sending results</h1><p className="mt-2 text-sm text-muted">{campaign.name} · {opportunities} opportunities · {rows.length} contacts</p></div>
       <Card className="space-y-2 p-5">
         {captured > 0 ? <p className="font-semibold text-brand">{captured} {pluralize(captured, "email")} captured in Outbox — not delivered.</p> : null}
         {unknown > 0 ? <p className="font-semibold text-warning">{unknown} {pluralize(unknown, "recipient")} with an unknown send outcome: acceptance and delivery are unconfirmed, and the send is not classified as failed. Check the sent mailbox or email provider before sending a replacement.</p> : null}

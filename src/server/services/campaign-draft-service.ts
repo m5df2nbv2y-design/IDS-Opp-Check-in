@@ -104,6 +104,8 @@ export type DraftSummary = {
   selectedOpportunities: number;
   selectedContacts: number;
   selectedAccounts: number;
+  /** Current Salesforce amount of the selected opportunities. */
+  selectedAmount: number;
 };
 
 /**
@@ -324,7 +326,7 @@ export async function getDraftSummary(campaignId: string): Promise<DraftSummary>
 
   const selections = await prisma.campaignSelection.findMany({
     where: { campaignId },
-    include: { opportunity: { select: { contactId: true, accountId: true } } },
+    include: { opportunity: { select: { contactId: true, accountId: true, amount: true } } },
   });
 
   return {
@@ -333,6 +335,7 @@ export async function getDraftSummary(campaignId: string): Promise<DraftSummary>
     selectedOpportunities: selections.length,
     selectedContacts: new Set(selections.map((s) => s.opportunity.contactId)).size,
     selectedAccounts: new Set(selections.map((s) => s.opportunity.accountId)).size,
+    selectedAmount: selections.reduce((sum, s) => sum + s.opportunity.amount, 0),
   };
 }
 

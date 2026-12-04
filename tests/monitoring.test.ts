@@ -191,7 +191,7 @@ describe("daily problems alert", () => {
 describe("dashboard banner", () => {
   const render = async () => renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
 
-  it("lists each campaign's problems with a link, above Sent campaigns", async () => {
+  it("lists each campaign's problems with a link, above Recent campaigns", async () => {
     const { campaignId } = await launchCampaignAndCollectTokens("Spring Check-In");
     const [recipient] = await prisma.checkInRecipient.findMany({ where: { campaignId }, take: 1 });
     await prisma.checkInRecipient.update({ where: { id: recipient.id }, data: { sendStatus: "FAILED" } });
@@ -199,7 +199,7 @@ describe("dashboard banner", () => {
     expect(html).toContain("Problems to fix");
     expect(html).toContain(`href="/admin/campaigns/${campaignId}"`);
     expect(html).toContain("1 invitation failed or unknown");
-    expect(html.indexOf("Problems to fix")).toBeLessThan(html.indexOf("Sent campaigns"));
+    expect(html.indexOf("Problems to fix")).toBeLessThan(html.indexOf("Recent campaigns"));
   });
 
   it("joins both kinds of problem, and keeps two campaigns apart, newest first", async () => {

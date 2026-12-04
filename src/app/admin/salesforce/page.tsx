@@ -26,7 +26,7 @@ export default async function SalesforcePage({ searchParams }: PageProps<"/admin
     const check = (await searchParams).check === "1" ? await runReadinessCheck(provider) : null;
     return (
       <div className="space-y-6">
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Salesforce</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Salesforce</h1>
         <EmptyState
           title={`Connected to ${provider.info.label}`}
           body="Records live in Salesforce — use the Salesforce links on each response to open them there."
@@ -61,7 +61,7 @@ export default async function SalesforcePage({ searchParams }: PageProps<"/admin
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-tight text-ink">Mock Salesforce org</h1>
+        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Mock Salesforce org</h1>
         <p className="mt-1 max-w-2xl text-[15px] text-muted">
           The simulated system of record, most recently modified first. Stage changes and contact
           notes written by a completed check-in show up here — the same writes the live provider

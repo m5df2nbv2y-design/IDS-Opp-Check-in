@@ -39,7 +39,7 @@ export default async function AnalyticsPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-tight text-ink">Measurement</h1>
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink">Measurement</h1>
           <p className="mt-1 max-w-3xl text-[15px] text-muted">
             What we chose to do, what happened afterwards, and the observation history that
             keeps both answerable. Intervention and outcome are recorded as separate facts —
