@@ -187,7 +187,7 @@ function renderEmail(layout: EmailLayout): string {
       <td align="center" style="padding:32px 12px;">
         <!--[if mso]><table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
         <table role="presentation" class="card" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border:1px solid ${c.line};border-radius:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-          <tr><td height="6" style="height:6px;line-height:6px;font-size:6px;background:${c.orange};border-radius:12px 12px 0 0;">&nbsp;</td></tr>
+          <tr><td height="6" bgcolor="${c.orange}" style="height:6px;line-height:6px;font-size:6px;background:${c.orange};background-image:linear-gradient(${c.orange},${c.orange});border-radius:12px 12px 0 0;">&nbsp;</td></tr>
           <tr>
             <td align="center" class="pad" style="padding:28px 40px 4px;">
               <img src="${base}${LOGO_PATH}" width="200" height="103" alt="${c.name}" style="display:block;width:200px;height:103px;border:0;outline:none;text-decoration:none;font-size:18px;font-weight:700;color:${c.orange};">
@@ -213,7 +213,7 @@ function renderEmail(layout: EmailLayout): string {
               <![endif]-->
               <!--[if !mso]><!-->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-                <td align="center" bgcolor="${c.button}" style="background:${c.button};border-radius:8px;">
+                <td align="center" bgcolor="${c.button}" style="background:${c.button};background-image:linear-gradient(${c.button},${c.button});border-radius:8px;">
                   <a href="${layout.buttonUrl}" style="display:block;padding:15px 24px;font-size:16px;line-height:22px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">${layout.buttonLabel} &rarr;</a>
                 </td>
               </tr></table>
