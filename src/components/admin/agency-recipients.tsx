@@ -33,7 +33,7 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
   return (
     <Card className="space-y-4 px-6 py-5">
       <div>
-        <h2 className="text-lg font-semibold text-ink">Who receives the invitations</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Who receives the invitations</h2>
         <p className="mt-1 text-[14px] text-body">
           Each opportunity goes to its Salesforce primary contact. If an agency doesn&apos;t want its contacts emailed one by one, enter one principal and all of its opportunities go to that person as a single invitation. The choice stays with the agency for future campaigns until you switch it back.
         </p>

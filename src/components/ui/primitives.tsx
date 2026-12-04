@@ -206,6 +206,43 @@ export function ValueTile({
   );
 }
 
+export type BarListRow = { label: string; value: number; display: string; hint?: string };
+
+/** Tremor-style bar list: one bar per row, scaled to the largest value. */
+export function BarList({ rows, tone = "brand" }: { rows: BarListRow[]; tone?: "brand" | "success" }) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const bar = tone === "success" ? "bg-emerald-500/15" : "bg-brand/15";
+  return (
+    <ul className="space-y-2.5 text-[13px]">
+      {rows.map((row) => (
+        <li key={row.label} className="flex items-center gap-3">
+          <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded bg-canvas">
+            <div className={`absolute inset-y-0 left-0 rounded ${bar}`} style={{ width: `${(row.value / max) * 100}%` }} />
+            <span className="absolute inset-y-0 left-3 right-3 flex items-center gap-2 truncate">
+              <span className="font-medium text-ink">{row.label}</span>
+              {row.hint ? <span className="truncate text-[12px] text-muted">{row.hint}</span> : null}
+            </span>
+          </div>
+          <span className="w-20 shrink-0 text-right font-medium tabular-nums text-ink">{row.display}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Card with a title row (and optional right-hand note or action), Tremor style. */
+export function Panel({ title, aside, children, className = "" }: { title: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <Card className={`p-5 ${className}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
+        {aside ? <div className="text-[12px] text-muted">{aside}</div> : null}
+      </div>
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}
+
 export function StageChange({ from, to }: { from: string; to: string | null }) {
   if (!to || from === to) {
     return (

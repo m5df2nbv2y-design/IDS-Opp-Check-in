@@ -1,12 +1,15 @@
 import {
+  BarList,
   Card,
   EmptyState,
+  Panel,
+  StageBadge,
   StageChange,
   StatTile,
   SyncStatusBadge,
   ValueTile,
 } from "@/components/ui/primitives";
-import { formatAmount, formatCompactAmount, formatDateTime, formatShortDate } from "@/lib/format";
+import { formatAmount, formatCompactAmount, formatDateTime, formatShortDate, pluralize } from "@/lib/format";
 import { stageLabel } from "@/lib/stages";
 import {
   getCampaignAnalytics,
@@ -36,11 +39,11 @@ export default async function AnalyticsPage() {
   ]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[24px] font-semibold tracking-tight text-ink">Measurement</h1>
-          <p className="mt-1 max-w-3xl text-[15px] text-muted">
+          <p className="mt-1 max-w-3xl text-[14px] text-muted">
             What we chose to do, what happened afterwards, and the observation history that
             keeps both answerable. Intervention and outcome are recorded as separate facts —
             a change seen after contact is reported as exactly that, not as caused by it.
@@ -52,13 +55,13 @@ export default async function AnalyticsPage() {
         <div className="flex shrink-0 flex-wrap gap-2">
           <a
             href="/api/admin/reports/executive-brief"
-            className="inline-flex items-center rounded-lg bg-brand px-3.5 py-2 text-[13px] font-semibold text-white transition hover:bg-brand-dark"
+            className="inline-flex h-9 items-center rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-brand-dark"
           >
             Export Executive Brief
           </a>
           <a
             href="/api/admin/reports/pipeline-workbook"
-            className="inline-flex items-center rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-[13px] font-semibold text-body transition hover:bg-canvas"
+            className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3.5 text-[13px] font-semibold text-ink shadow-sm transition hover:bg-canvas"
           >
             Export Excel
           </a>
@@ -68,10 +71,10 @@ export default async function AnalyticsPage() {
       {analytics ? (
         <>
           <section className="space-y-3">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Intervention · {analytics.campaignName}
+            <h2 className="text-[15px] font-semibold text-ink">
+              Intervention <span className="font-normal text-muted">· {analytics.campaignName}</span>
             </h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <ValueTile
                 label="Pipeline selected"
                 value={
@@ -96,45 +99,26 @@ export default async function AnalyticsPage() {
               <StatTile
                 label="Recipients"
                 value={analytics.recipientCount}
+                progress={analytics.recipientCount ? analytics.openedCount / analytics.recipientCount : 0}
                 hint={`${analytics.openedCount} of ${analytics.recipientCount} opened their link`}
               />
             </div>
           </section>
 
-          <section className="space-y-3">
-            <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Outcome observed after contact
-            </h2>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-              <ValueTile
-                label="Moved stage"
-                value={formatCompactAmount(analytics.stageMovedValue)}
-                count={analytics.stageMovedCount}
-                tone={analytics.stageMovedCount > 0 ? "success" : "default"}
-              />
-              <ValueTile
-                label="New date"
-                value={formatCompactAmount(analytics.closeDateMovedValue)}
-                count={analytics.closeDateMovedCount}
-              />
-              <ValueTile
-                label="Closed out"
-                value={formatCompactAmount(analytics.closedOutValue)}
-                count={analytics.closedOutCount}
-              />
-              <ValueTile
-                label="No change"
-                value={formatCompactAmount(analytics.confirmedNoChangeValue)}
-                count={analytics.confirmedNoChangeCount}
-              />
-              <StatTile
-                label="Held back"
-                value={analytics.withheldCount}
-                tone={analytics.withheldCount > 0 ? "warning" : "default"}
-                hint="not written"
-              />
-            </div>
-            <p className="text-[13px] text-muted">
+          <Panel
+            title="Outcome observed after contact"
+            aside={analytics.withheldCount > 0 ? `${analytics.withheldCount} held back, not written` : "Pipeline value · opportunities"}
+          >
+            <BarList
+              tone="success"
+              rows={[
+                { label: "Moved stage", value: analytics.stageMovedValue, display: formatCompactAmount(analytics.stageMovedValue), hint: `${analytics.stageMovedCount} ${pluralize(analytics.stageMovedCount, "opportunity", "opportunities")}` },
+                { label: "New date", value: analytics.closeDateMovedValue, display: formatCompactAmount(analytics.closeDateMovedValue), hint: `${analytics.closeDateMovedCount} ${pluralize(analytics.closeDateMovedCount, "opportunity", "opportunities")}` },
+                { label: "Closed out", value: analytics.closedOutValue, display: formatCompactAmount(analytics.closedOutValue), hint: `${analytics.closedOutCount} ${pluralize(analytics.closedOutCount, "opportunity", "opportunities")}` },
+                { label: "No change", value: analytics.confirmedNoChangeValue, display: formatCompactAmount(analytics.confirmedNoChangeValue), hint: `${analytics.confirmedNoChangeCount} ${pluralize(analytics.confirmedNoChangeCount, "opportunity", "opportunities")}` },
+              ]}
+            />
+            <p className="mt-4 text-[12px] leading-relaxed text-muted">
               New date means the customer gave a new close date. Closed out means the customer said the project is over (Closed Lost). Held back
               means write-back was disabled, so the answer was not written to Salesforce.
               Exact figures — pipeline that moved stage{" "}
@@ -149,10 +133,10 @@ export default async function AnalyticsPage() {
               happened — attribution methodology is not yet defined, so no share of this
               value is claimed as caused by the check-in.
             </p>
-          </section>
+          </Panel>
 
           <section className="space-y-3">
-            <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+            <h2 className="text-[15px] font-semibold text-ink">
               What the customers told us{" "}
               <span className="font-normal text-muted">({analytics.movements.length})</span>
             </h2>
@@ -162,47 +146,48 @@ export default async function AnalyticsPage() {
                 body="Responses appear here as soon as a contact completes their check-in."
               />
             ) : (
-              <Card className="divide-y divide-line">
-                {analytics.movements.map((movement, index) => (
-                  <div key={`${movement.opportunityName}-${index}`} className="px-5 py-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="font-semibold text-ink">{movement.opportunityName}</div>
-                        <div className="text-[13px] text-muted">
-                          {movement.accountName} · answered by {movement.contactName} · IDS rep{" "}
-                          {movement.ownerName}
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-                          <StageChange
-                            from={stageLabel(movement.fromStage)}
-                            to={stageLabel(movement.toStage)}
-                          />
-                          {movement.toCloseDate &&
-                          movement.toCloseDate.getTime() !== movement.fromCloseDate?.getTime() ? (
-                            <span className="text-[13px] text-body">
-                              <span className="text-muted line-through decoration-line-strong">
-                                {formatShortDate(movement.fromCloseDate)}
-                              </span>
+              <Card className="overflow-x-auto">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                      <th className="px-5 py-2.5 font-semibold">Opportunity</th>
+                      <th className="py-2.5 pr-4 font-semibold">Stage</th>
+                      <th className="py-2.5 pr-4 font-semibold">Close date</th>
+                      <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
+                      <th className="py-2.5 pr-4 font-semibold">Salesforce</th>
+                      <th className="py-2.5 pr-5 text-right font-semibold">Answered</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {analytics.movements.map((movement, index) => (
+                      <tr key={`${movement.opportunityName}-${index}`} className="align-top">
+                        <td className="px-5 py-3">
+                          <div className="font-medium text-ink">{movement.opportunityName}</div>
+                          <div className="text-[12px] text-muted">
+                            {movement.accountName} · answered by {movement.contactName} · IDS rep {movement.ownerName}
+                          </div>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <StageChange from={stageLabel(movement.fromStage)} to={stageLabel(movement.toStage)} />
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-4">
+                          {movement.toCloseDate && movement.toCloseDate.getTime() !== movement.fromCloseDate?.getTime() ? (
+                            <span className="text-body">
+                              <span className="text-muted line-through decoration-line-strong">{formatShortDate(movement.fromCloseDate)}</span>
                               <span className="mx-1.5 text-muted">→</span>
-                              <span className="font-semibold text-ink">
-                                {formatShortDate(movement.toCloseDate)}
-                              </span>
+                              <span className="font-semibold text-ink">{formatShortDate(movement.toCloseDate)}</span>
                             </span>
-                          ) : null}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end gap-1.5">
-                        <SyncStatusBadge status={movement.syncStatus} />
-                        <span className="text-[13px] tabular-nums text-muted">
-                          {formatAmount(movement.amount)}
-                        </span>
-                        <span className="text-[12px] text-muted">
-                          {formatDateTime(movement.respondedAt)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                          ) : (
+                            <span className="text-muted">{formatShortDate(movement.fromCloseDate) || "—"}</span>
+                          )}
+                        </td>
+                        <td className="py-3 pr-4 text-right font-medium tabular-nums text-ink">{formatAmount(movement.amount)}</td>
+                        <td className="py-3 pr-4"><SyncStatusBadge status={movement.syncStatus} /></td>
+                        <td className="whitespace-nowrap py-3 pr-5 text-right text-[12px] tabular-nums text-muted">{formatDateTime(movement.respondedAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </Card>
             )}
           </section>
@@ -215,10 +200,10 @@ export default async function AnalyticsPage() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-[13px] font-semibold uppercase tracking-[0.1em] text-muted">
+        <h2 className="text-[15px] font-semibold text-ink">
           What check-ins achieved · {results.campaignCount === 0 ? "no campaign sent yet" : results.campaignCount === 1 ? "1 sent campaign" : `all ${results.campaignCount} sent campaigns`}
         </h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           <ValueTile
             label="Responses"
             value={formatCompactAmount(results.responded.value)}
@@ -252,10 +237,11 @@ export default async function AnalyticsPage() {
           <StatTile
             label="Written to Salesforce"
             value={results.writtenToSalesforce}
+            progress={results.responded.count ? results.writtenToSalesforce / results.responded.count : 0}
             hint={`of ${results.responded.count} answered`}
           />
         </div>
-        <p className="max-w-3xl text-[13px] text-muted">
+        <p className="max-w-3xl text-[12px] text-muted">
           Only what contacts told us in their check-in, across every sent campaign. An
           opportunity reached by more than one campaign counts once, by its latest answer.
           Closed Won is never shown here: it follows an order, not a check-in.
@@ -263,73 +249,56 @@ export default async function AnalyticsPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+        <h2 className="text-[15px] font-semibold text-ink">
           Observation history{" "}
           <span className="font-normal text-muted">({evidence.totalObservations} recorded)</span>
         </h2>
-        <p className="max-w-3xl text-[13px] text-muted">
+        <p className="max-w-3xl text-[12px] text-muted">
           Salesforce overwrites its own values on every change. These observations are ours
           and are append-only, so pipeline over time stays answerable even after the source
           record moves on.
         </p>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <Card className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Open pipeline by stage
-            </div>
-            <ul className="mt-2 space-y-1.5">
-              {evidence.pipelineByStage.map((row) => (
-                <li key={row.stage} className="flex items-baseline justify-between gap-3 text-[14px]">
-                  <span className="text-body">{stageLabel(row.stage)}</span>
-                  <span className="text-muted">
-                    <span className="tabular-nums">{row.count}</span> ·{" "}
-                    <span className="font-medium tabular-nums text-ink">
-                      {formatCompactAmount(row.value)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
-          <Card className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Observations by source
-            </div>
-            <ul className="mt-2 space-y-1.5">
-              {evidence.bySource.map((row) => (
-                <li key={row.source} className="flex items-baseline justify-between gap-3 text-[14px]">
-                  <span className="text-body">{row.source.replaceAll("_", " ").toLowerCase()}</span>
-                  <span className="font-medium tabular-nums text-ink">{row.count}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+        <div className="grid gap-4 lg:grid-cols-5">
+          <Panel className="lg:col-span-3" title="Open pipeline by stage" aside="Value · opportunities">
+            <BarList rows={evidence.pipelineByStage.map((row) => ({ label: stageLabel(row.stage), value: row.value, display: formatCompactAmount(row.value), hint: `${row.count}` }))} />
+          </Panel>
+          <Panel className="lg:col-span-2" title="Observations by source">
+            <BarList rows={evidence.bySource.map((row) => ({ label: row.source.replaceAll("_", " ").toLowerCase(), value: row.count, display: row.count.toLocaleString("en-US") }))} />
+          </Panel>
         </div>
 
         {evidence.sampleTimeline ? (
-          <Card className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
-              Example timeline — {evidence.sampleTimeline.opportunityName}
-            </div>
-            <ul className="mt-2.5 space-y-2">
-              {evidence.sampleTimeline.rows.map((row, index) => (
-                <li key={index} className="flex flex-wrap items-baseline gap-x-3 text-[13px]">
-                  <span className="w-40 shrink-0 tabular-nums text-muted">
-                    {formatDateTime(row.observedAt)}
-                  </span>
-                  <span className="rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px] font-medium text-muted">
-                    {row.source.replaceAll("_", " ").toLowerCase()}
-                  </span>
-                  <span className="font-medium text-ink">{stageLabel(row.stage)}</span>
-                  <span className="tabular-nums text-muted">{formatAmount(row.amount)}</span>
-                  {row.closeDate ? (
-                    <span className="text-muted">closes {formatShortDate(row.closeDate)}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+          <Card as="section" className="overflow-x-auto">
+            <h3 className="border-b border-line px-5 py-3.5 text-[15px] font-semibold text-ink">
+              Example timeline <span className="font-normal text-muted">· {evidence.sampleTimeline.opportunityName}</span>
+            </h3>
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  <th className="px-5 py-2.5 font-semibold">Observed</th>
+                  <th className="py-2.5 pr-4 font-semibold">Source</th>
+                  <th className="py-2.5 pr-4 font-semibold">Stage</th>
+                  <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
+                  <th className="py-2.5 pr-5 font-semibold">Close date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {evidence.sampleTimeline.rows.map((row, index) => (
+                  <tr key={index}>
+                    <td className="whitespace-nowrap px-5 py-2.5 tabular-nums text-muted">{formatDateTime(row.observedAt)}</td>
+                    <td className="py-2.5 pr-4">
+                      <span className="rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-muted">
+                        {row.source.replaceAll("_", " ").toLowerCase()}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4"><StageBadge stage={row.stage} /></td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{formatAmount(row.amount)}</td>
+                    <td className="py-2.5 pr-5 text-muted">{row.closeDate ? formatShortDate(row.closeDate) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </Card>
         ) : null}
       </section>
