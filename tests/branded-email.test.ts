@@ -52,6 +52,11 @@ describe("redesigned invitation", () => {
     expect(html).not.toContain("prefers-color-scheme");
   });
 
+  it("paints the button with a gradient, which Outlook's dark mode leaves alone", () => {
+    const { html } = buildInviteEmail(input);
+    expect(html).toContain("background-image:linear-gradient(#CC4318,#CC4318)");
+  });
+
   it("hides the preview line from Outlook", () => {
     const { html } = buildInviteEmail(input);
     expect(html).toContain("mso-hide:all");
