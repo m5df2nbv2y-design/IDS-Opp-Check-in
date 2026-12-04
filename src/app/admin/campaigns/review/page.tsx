@@ -16,6 +16,8 @@ import { ReviewOpportunityCheckbox, ReviewSelectionProvider } from "./review-sel
 import { readEmailCopy } from "@/lib/check-in-copy";
 import { ReviewedEmailPreview } from "@/components/admin/reviewed-email-preview";
 import { EmailComposer } from "@/components/admin/email-composer";
+import { AgencyRecipientsPanel } from "@/components/admin/agency-recipients";
+import { listAgencyRecipients } from "@/server/services/agency-principal-service";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +36,11 @@ export default async function ReviewPage() {
   // The layout has already asserted a session; pass the real identity so the
   // draft-creation audit entry names a person, not a generic "admin".
   const draft = await getOrCreateDraft(await requireAdminActor());
-  const [summary, recipients, validation] = await Promise.all([
+  const [summary, recipients, validation, agencies] = await Promise.all([
     getDraftSummary(draft.id),
     getReviewRecipients(draft.id),
     validateSelection(draft.id),
+    listAgencyRecipients(draft.id),
   ]);
   const email = getEmailService();
 
@@ -133,6 +136,8 @@ export default async function ReviewPage() {
           ))}
         </Card>
       </section>
+
+      <AgencyRecipientsPanel agencies={agencies} />
 
       {validation.drifted.length > 0 ? (
         <section className="space-y-3">
