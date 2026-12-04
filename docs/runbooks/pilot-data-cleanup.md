@@ -50,6 +50,19 @@ It writes one `PILOT_DATA_CLEARED` audit event with the counts.
    - opportunities and reports still show the catalogue and its history.
 8. **Clean up.** Close the shell (or `unset DATABASE_URL`) so the Production string does not linger.
 
+## Fresh start (all campaigns and the whole outbox)
+
+Added 3 Dec 2026 for the fall check-in, after the pilot had real sends and Salesforce writes. Josh approved erasing the app's record of them; Salesforce keeps its changes, and sent emails stay sent.
+
+Add `--fresh-start` to the dry run and to the apply. It removes the same records as above **plus every outbox email** (any provider, kind or campaign). The blockers are printed as "Waived by fresh start" and do not refuse. The summary audit event says "fresh start" and records the waived counts.
+
+```sh
+npm run db:clear-pilot -- --fresh-start
+npm run db:clear-pilot -- --fresh-start --apply --confirm <host> --actor Josh
+```
+
+Take the backup branch first (step 1): with fresh start it is the only record of what was sent and written.
+
 ## When a blocker is non-zero
 
 Stop. The pilot was not purely simulated, and removing those records would erase the only trace of a real Salesforce write or a real email.

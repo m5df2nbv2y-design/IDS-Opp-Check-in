@@ -16,6 +16,7 @@ import {
  *
  *   npm run db:clear-pilot                                              # dry run: counts only
  *   npm run db:clear-pilot -- --apply --confirm <db host> --actor Josh  # deletes, one transaction
+ *   add --fresh-start to either: also every outbox email; blockers reported, not refused
  *
  * Prints counts only — never names, emails, links, tokens or the connection
  * string. Runbook: docs/runbooks/pilot-data-cleanup.md.
@@ -40,15 +41,18 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  const mode = { freshStart: args.freshStart === true };
+  if (mode.freshStart) console.log("Mode: fresh start (every campaign and every outbox email; blockers do not refuse)\n");
+
   let before: Awaited<ReturnType<typeof inventoryPilotData>>;
   try {
-    before = await inventoryPilotData();
+    before = await inventoryPilotData(undefined, mode);
   } catch (error) {
     console.error(`${args.apply ? "Read before apply failed" : "Dry run failed"}. Nothing was changed. ${describe(error)}`);
     return 1;
   }
   print("Pilot data:", before.counts);
-  print("Blockers (must be 0 to apply):", before.blockers);
+  print(mode.freshStart ? "Waived by fresh start:" : "Blockers (must be 0 to apply):", before.blockers);
 
   if (!args.apply) {
     console.log("\nDry run. Nothing was changed.");
@@ -56,7 +60,7 @@ async function main(): Promise<number> {
   }
 
   try {
-    await clearPilotData({ actor: args.actor });
+    await clearPilotData({ actor: args.actor, ...mode });
   } catch (error) {
     if (error instanceof PilotCleanupRefused) {
       console.error(`\nRefused: ${error.message}`);
@@ -76,7 +80,7 @@ async function main(): Promise<number> {
 
   let after: Awaited<ReturnType<typeof inventoryPilotData>>;
   try {
-    after = await inventoryPilotData();
+    after = await inventoryPilotData(undefined, mode);
   } catch (error) {
     console.error(`\nApply committed; the check afterwards failed. Run the dry run to confirm the counts. ${describe(error)}`);
     return 1;
