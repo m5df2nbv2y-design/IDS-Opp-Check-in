@@ -41,6 +41,6 @@ export const brand = {
     body: "#5E5053",
     muted: "#7C666A",
     line: "#E4E4E7",
-    canvas: "#F4F4F5",
+    canvas: "#FFFFFF",
   },
 } as const;
