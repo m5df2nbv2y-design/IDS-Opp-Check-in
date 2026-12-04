@@ -235,6 +235,38 @@ describe("pilot data cleanup", () => {
     await expectRefused("realSendsInPilot");
   });
 
+  it("fresh start removes real sends, Salesforce-written items and every outbox email, and records what it waived", async () => {
+    const { draft } = await seedPilot();
+    await prisma.emailMessage.create({
+      data: { provider: "graph", kind: "INVITE", toEmail: "x@example.com", toName: "X", subject: "s", html: "h", text: "t", campaignId: draft.id },
+    });
+    await prisma.checkInOpportunity.updateMany({ data: { syncStatus: "SYNCED" } });
+    const synced = await prisma.checkInOpportunity.count();
+    const before = await inventoryPilotData(prisma, { freshStart: true });
+    expect(before.blockers).toEqual({ itemsWithSalesforceWrites: synced, realSendsInPilot: 1 });
+    expect(before.counts.pilotEmails).toBe(await prisma.emailMessage.count());
+
+    await clearPilotData({ actor: "Josh", freshStart: true });
+
+    expect(await prisma.campaign.count()).toBe(0);
+    expect(await prisma.emailMessage.count()).toBe(0);
+    expect((await inventoryPilotData(prisma, { freshStart: true })).counts).toEqual(ZERO_COUNTS);
+    const summary = await prisma.auditEvent.findFirstOrThrow({ where: { type: "PILOT_DATA_CLEARED" } });
+    expect(summary.summary).toContain("fresh start");
+    expect(JSON.parse(summary.detail!)).toMatchObject({ mode: "fresh-start", waived: { itemsWithSalesforceWrites: synced, realSendsInPilot: 1 } });
+    // The Salesforce catalogue and history outside campaigns stay.
+    expect(await prisma.opportunity.count()).toBeGreaterThan(0);
+    expect(await prisma.opportunitySignal.count()).toBe(1);
+  });
+
+  it("without fresh start, the same data is still refused", async () => {
+    const { draft } = await seedPilot();
+    await prisma.emailMessage.create({
+      data: { provider: "graph", kind: "INVITE", toEmail: "x@example.com", toName: "X", subject: "s", html: "h", text: "t", campaignId: draft.id },
+    });
+    await expectRefused("realSendsInPilot");
+  });
+
   it("removes a FAILED real-provider invitation on a pilot campaign without blocking", async () => {
     const { draft } = await seedPilot();
     await prisma.emailMessage.create({
@@ -310,6 +342,16 @@ describe("cleanup arguments", () => {
       ok: true,
       apply: true,
       actor: "Josh",
+    });
+  });
+
+  it("accepts --fresh-start for a dry run and an apply", () => {
+    expect(parseCleanupArgs(["--fresh-start"], DB_URL)).toEqual({ ok: true, apply: false, freshStart: true });
+    expect(parseCleanupArgs(["--apply", "--fresh-start", "--confirm", "db.prod.example", "--actor", "Josh"], DB_URL)).toEqual({
+      ok: true,
+      apply: true,
+      actor: "Josh",
+      freshStart: true,
     });
   });
 

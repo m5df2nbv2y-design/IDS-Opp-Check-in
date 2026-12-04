@@ -8,6 +8,11 @@ import { SNAPSHOT_SOURCES } from "@/server/services/snapshot-service";
  * pilot (drafts included); simulated (`mock`) outbox rows and demo test emails
  * (kind TEST) go with them. The Salesforce catalogue and its refresh/outcome
  * history stay. See docs/runbooks/pilot-data-cleanup.md.
+ *
+ * Fresh start (Josh, 2026-12-03, before the fall check-in): the same removal,
+ * plus every outbox email, and the blockers are reported but do not refuse.
+ * Josh approved erasing the record of real sends and Salesforce writes; the
+ * backup branch taken first is the record.
  */
 
 type Db = Prisma.TransactionClient;
@@ -43,12 +48,14 @@ type Inventory = {
   blockers: PilotBlockers;
 };
 
-async function inventory(db: Db): Promise<Inventory> {
+type Mode = { freshStart?: boolean };
+
+async function inventory(db: Db, mode: Mode = {}): Promise<Inventory> {
   // Sequential, not Promise.all: a transaction client runs one query at a time.
   const campaigns = (await db.campaign.findMany({ select: { id: true } })).map((row) => row.id);
   const emails = (
     await db.emailMessage.findMany({
-      where: { OR: [{ provider: "mock" }, { kind: "TEST" }, { campaignId: { in: campaigns }, status: "FAILED" }] },
+      where: mode.freshStart ? {} : { OR: [{ provider: "mock" }, { kind: "TEST" }, { campaignId: { in: campaigns }, status: "FAILED" }] },
       select: { id: true },
     })
   ).map((row) => row.id);
@@ -82,8 +89,8 @@ async function inventory(db: Db): Promise<Inventory> {
 }
 
 /** Read-only: what an apply would remove, and what would stop it. */
-export async function inventoryPilotData(db: Db = prisma): Promise<{ counts: PilotCounts; blockers: PilotBlockers }> {
-  const { counts, blockers } = await inventory(db);
+export async function inventoryPilotData(db: Db = prisma, mode: Mode = {}): Promise<{ counts: PilotCounts; blockers: PilotBlockers }> {
+  const { counts, blockers } = await inventory(db, mode);
   return { counts, blockers };
 }
 
@@ -110,11 +117,11 @@ export class PilotCleanupRefused extends Error {
  * write fails the transaction instead. Throws PilotCleanupRefused (writing
  * nothing) when a blocker is present.
  */
-export async function clearPilotData(input: { actor: string }): Promise<PilotCounts> {
+export async function clearPilotData(input: { actor: string; freshStart?: boolean }): Promise<PilotCounts> {
   return prisma.$transaction(
     async (tx) => {
-      const { ids, counts, blockers } = await inventory(tx);
-      if (blockers.itemsWithSalesforceWrites > 0 || blockers.realSendsInPilot > 0) throw new PilotCleanupRefused(blockers);
+      const { ids, counts, blockers } = await inventory(tx, { freshStart: input.freshStart });
+      if (!input.freshStart && (blockers.itemsWithSalesforceWrites > 0 || blockers.realSendsInPilot > 0)) throw new PilotCleanupRefused(blockers);
 
       // Before the campaigns: the audit→campaign relation is SetNull and would orphan them.
       await tx.auditEvent.deleteMany({ where: { campaignId: { in: ids.campaigns } } });
@@ -126,10 +133,14 @@ export async function clearPilotData(input: { actor: string }): Promise<PilotCou
       await recordAudit(
         {
           type: AUDIT_EVENTS.PILOT_DATA_CLEARED,
-          summary: `${input.actor} cleared pilot data: ${counts.campaigns} campaign(s), ${counts.pilotEmails} simulated or test email(s)`,
+          summary: input.freshStart
+            ? `${input.actor} cleared all campaigns and the outbox for a fresh start: ${counts.campaigns} campaign(s), ${counts.pilotEmails} email(s)`
+            : `${input.actor} cleared pilot data: ${counts.campaigns} campaign(s), ${counts.pilotEmails} simulated or test email(s)`,
           actor: input.actor,
           actorKind: "ADMIN",
-          detail: JSON.stringify({ version: 1, ...counts }),
+          detail: JSON.stringify(
+            input.freshStart ? { version: 1, mode: "fresh-start", ...counts, waived: blockers } : { version: 1, ...counts },
+          ),
         },
         tx,
       );
@@ -155,7 +166,11 @@ export function hostLabel(databaseUrl: string): string {
   return host ? host.split(".")[0] : "(not a valid URL)";
 }
 
-export type CleanupArgs = { ok: true; apply: false } | { ok: true; apply: true; actor: string } | { ok: false; message: string };
+type FreshStartFlag = { freshStart?: true };
+export type CleanupArgs =
+  | ({ ok: true; apply: false } & FreshStartFlag)
+  | ({ ok: true; apply: true; actor: string } & FreshStartFlag)
+  | { ok: false; message: string };
 
 /**
  * `--apply` needs `--confirm <host>` matching DATABASE_URL's host, and `--actor`.
@@ -165,18 +180,20 @@ export type CleanupArgs = { ok: true; apply: false } | { ok: true; apply: true; 
 export function parseCleanupArgs(argv: string[], databaseUrl: string): CleanupArgs {
   const seen = new Set<string>();
   let apply = false;
+  let freshStart = false;
   let confirm: string | undefined;
   let actor: string | undefined;
 
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag !== "--apply" && flag !== "--confirm" && flag !== "--actor") {
-      return { ok: false, message: "Unknown argument. Use --apply --confirm <database host> --actor <name>." };
+    if (flag !== "--apply" && flag !== "--confirm" && flag !== "--actor" && flag !== "--fresh-start") {
+      return { ok: false, message: "Unknown argument. Use [--fresh-start] --apply --confirm <database host> --actor <name>." };
     }
     if (seen.has(flag)) return { ok: false, message: `${flag} was given more than once.` };
     seen.add(flag);
-    if (flag === "--apply") {
-      apply = true;
+    if (flag === "--apply" || flag === "--fresh-start") {
+      if (flag === "--apply") apply = true;
+      else freshStart = true;
       continue;
     }
     const value = argv[index + 1];
@@ -188,7 +205,7 @@ export function parseCleanupArgs(argv: string[], databaseUrl: string): CleanupAr
 
   if (!apply) {
     if (confirm !== undefined || actor !== undefined) return { ok: false, message: "--confirm and --actor are only used with --apply." };
-    return { ok: true, apply: false };
+    return { ok: true, apply: false, ...(freshStart ? { freshStart: true as const } : {}) };
   }
   if (!actor) return { ok: false, message: "--apply requires --actor <name>." };
   if (!confirm) return { ok: false, message: "--apply requires --confirm <database host>." };
@@ -198,5 +215,5 @@ export function parseCleanupArgs(argv: string[], databaseUrl: string): CleanupAr
   if (host.toLowerCase() !== confirm.toLowerCase()) {
     return { ok: false, message: "--confirm does not match the host in DATABASE_URL. Nothing was written." };
   }
-  return { ok: true, apply: true, actor };
+  return { ok: true, apply: true, actor, ...(freshStart ? { freshStart: true as const } : {}) };
 }
