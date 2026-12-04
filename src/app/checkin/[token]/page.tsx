@@ -102,14 +102,14 @@ function LinkProblem({ reason }: { reason: InviteRejection }) {
 
 function Message({ title, body }: { title: string; body: string }) {
   return (
-    <main className="ids-recipient-message mx-auto flex max-w-lg flex-col justify-center px-6 py-14">
-      <p className="text-[13px] font-bold uppercase tracking-[0.16em] text-brand">
+    <main className="ids-recipient-message ids-recipient-card mx-auto flex max-w-lg flex-col justify-center p-6 sm:p-8">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brand">
         {brand.companyName}
       </p>
-      <h1 className="mt-3 text-[26px] font-semibold leading-tight tracking-tight text-ink">
+      <h1 className="mt-2 text-[24px] font-semibold leading-tight tracking-tight text-ink">
         {title}
       </h1>
-      <p className="mt-3 text-[17px] leading-relaxed text-body">{body}</p>
+      <p className="mt-2 text-[15px] leading-relaxed text-body">{body}</p>
     </main>
   );
 }

@@ -24,7 +24,7 @@ export default async function RecipientPreviewPage() {
   return (
     <RecipientShell>
       {note ? (
-        <p role="status" className="mx-auto mb-4 max-w-lg rounded-lg bg-white/95 px-4 py-3 text-sm text-ink shadow">{note}</p>
+        <p role="status" className="ids-recipient-card mx-5 mb-4 max-w-lg px-4 py-3 text-sm text-ink sm:mx-auto">{note}</p>
       ) : null}
       <CheckInFlow token="preview-only" contactName={PREVIEW_CONTACT} items={PREVIEW_ITEMS} lossReasons={lossReasons} preview />
     </RecipientShell>

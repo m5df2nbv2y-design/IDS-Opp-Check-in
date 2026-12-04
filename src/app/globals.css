@@ -112,7 +112,6 @@ body {
 }
 .ids-recipient-logo { filter: brightness(0) invert(1) drop-shadow(0 1px 0 #102b4e80); }
 .ids-recipient-flow { min-height: calc(100dvh - 132px); }
-.ids-recipient-panel { background: transparent; }
 .ids-recipient-message {
   width: calc(100% - 2.5rem);
   margin-top: 1rem;
@@ -124,8 +123,32 @@ body {
 .ids-recipient button:focus-visible, .ids-recipient input:focus-visible,
 .ids-recipient select:focus-visible { outline: 3px solid white; outline-offset: 4px; }
 
+/* Tremor-style white card on the photo: light-theme tokens inside, brand kept. */
+.ids-recipient-card {
+  --color-brand-soft: #fbeee9;
+  --color-ink: #1f252f;
+  --color-body: #4a5361;
+  --color-muted: #65707b;
+  --color-line: #e4e5df;
+  --color-line-strong: #d3d4cc;
+  --color-canvas: #f6f5f1;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdeeec;
+  background: #ffffff;
+  border: 1px solid #e4e5df;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px #0b15240f, 0 12px 32px -12px #0b15244d;
+  color: var(--color-ink);
+}
+.ids-recipient .ids-recipient-card input[type="date"], .ids-recipient .ids-recipient-card select { color-scheme: light; }
+.ids-recipient .ids-recipient-card select option { background: #ffffff; color: #1f252f; }
+.ids-recipient .ids-recipient-card input[type="date"]::-webkit-calendar-picker-indicator { background: none; opacity: 0.6; }
+.ids-recipient .ids-recipient-card button:focus-visible, .ids-recipient .ids-recipient-card input:focus-visible,
+.ids-recipient .ids-recipient-card select:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
 /* Disabled actions stay opaque so the photograph never shows through them. */
 .ids-recipient button:disabled { opacity: 1; background-color: #45617f; color: #e5eefb; }
+.ids-recipient .ids-recipient-card button:disabled { background-color: #eceee9; color: #8a909a; border-color: #e4e5df; }
 
 /* Keep the native date-picker affordance white against the photo. */
 .ids-recipient input[type="date"]::-webkit-calendar-picker-indicator {
