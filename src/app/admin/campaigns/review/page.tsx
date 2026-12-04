@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/ui/button";
-import { Card, EmptyState, StageBadge } from "@/components/ui/primitives";
-import { formatAmount, pluralize } from "@/lib/format";
+import { Card, EmptyState, StageBadge, StatTile } from "@/components/ui/primitives";
+import { formatAmount, formatCompactAmount, pluralize } from "@/lib/format";
 import {
   DRIFT_REASON_LABELS,
   getDraftSummary,
@@ -59,17 +59,24 @@ export default async function ReviewPage() {
 
   return (
     <ReviewSelectionProvider>
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       <div>
         <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
           ← Back to selection
         </ButtonLink>
         <h1 className="text-[24px] font-semibold tracking-tight text-ink">Review &amp; confirm</h1>
-        <p className="mt-1 text-[15px] text-muted">{summary.campaignName}</p>
+        <p className="mt-1 text-[14px] text-muted">{summary.campaignName}</p>
       </div>
 
-      <Card className="px-6 py-5">
-        <p className="text-[19px] leading-relaxed text-ink">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTile label="Check-ins" value={summary.selectedOpportunities} tone="brand" hint="One per selected opportunity" />
+        <StatTile label="Contacts" value={summary.selectedContacts} hint="One email each" />
+        <StatTile label="Accounts" value={summary.selectedAccounts} />
+        <StatTile label="Pipeline value" value={formatCompactAmount(summary.selectedAmount)} hint="Selected opportunities" />
+      </div>
+
+      <Card className="px-5 py-4">
+        <p className="text-[15px] leading-relaxed text-ink">
           You are about to send{" "}
           <strong className="font-semibold">
             {summary.selectedOpportunities} {pluralize(summary.selectedOpportunities, "check-in")}
@@ -84,46 +91,48 @@ export default async function ReviewPage() {
           </strong>
           .
         </p>
-        <p className="mt-2 text-[14px] text-muted">
+        <p className="mt-1 text-[13px] text-muted">
           Each contact receives one email covering every opportunity listed under their
           name below. Only the opportunities you selected are included.
         </p>
       </Card>
 
-      <section className="space-y-3">
-        <h2 className="text-[15px] font-semibold tracking-tight text-ink">
-          Every recipient and exactly what they will be asked about
-        </h2>
-        <p className="text-[14px] text-muted">
-          Uncheck an opportunity to remove it from this send. Totals update after saving.
-          To add opportunities, use Back to selection and open an account to choose individual projects.
-        </p>
+      <Card as="section" className="overflow-hidden">
+        <div className="border-b border-line px-5 py-3.5">
+          <h2 className="text-[15px] font-semibold text-ink">
+            Every recipient and exactly what they will be asked about
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted">
+            Uncheck an opportunity to remove it from this send. Totals update after saving.
+            To add opportunities, use Back to selection and open an account to choose individual projects.
+          </p>
+        </div>
 
-        <Card className="divide-y divide-line">
+        <div className="divide-y divide-line">
           {recipients.map((recipient) => (
-            <div key={recipient.contactId} className="px-5 py-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div>
-                  <span className="font-semibold text-ink">{recipient.contactName}</span>
+            <div key={recipient.contactId}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 bg-canvas/60 px-5 py-2.5">
+                <div className="min-w-0">
+                  <span className="text-[14px] font-semibold text-ink">{recipient.contactName}</span>
                   <span className="text-[13px] text-muted"> — {recipient.contactEmail}</span>
                 </div>
-                <div className="text-[13px] text-muted">
+                <div className="text-[12px] text-muted">
                   {recipient.accountName} ·{" "}
                   {recipient.opportunities.length}{" "}
                   {pluralize(recipient.opportunities.length, "opportunity", "opportunities")}
                 </div>
               </div>
 
-              <ul className="mt-2 space-y-1">
+              <ul className="divide-y divide-line/70">
                 {recipient.opportunities.map((opportunity) => (
                   <li
                     key={opportunity.id}
-                    className="flex flex-wrap items-center gap-x-3 text-[13px] text-body"
+                    className="grid grid-cols-[auto_1fr_auto_6rem] items-center gap-x-3 px-5 py-2 text-[13px] text-body hover:bg-canvas/40"
                   >
                     <ReviewOpportunityCheckbox id={opportunity.id} name={opportunity.name} />
-                    <span>{opportunity.name}</span>
+                    <span className="min-w-0 truncate">{opportunity.name}</span>
                     <StageBadge stage={opportunity.stage} />
-                    <span className="tabular-nums text-muted">
+                    <span className="text-right tabular-nums text-ink">
                       {formatAmount(opportunity.amount)}
                     </span>
                   </li>
@@ -131,18 +140,18 @@ export default async function ReviewPage() {
               </ul>
             </div>
           ))}
-        </Card>
-      </section>
+        </div>
+      </Card>
 
       <AgencyRecipientsPanel agencies={agencies} />
 
       {validation.drifted.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="text-[15px] font-semibold tracking-tight text-danger">
+        <Card as="section" className="overflow-hidden border-red-200">
+          <h2 className="border-b border-red-100 bg-red-50 px-5 py-3 text-[15px] font-semibold text-danger">
             {validation.drifted.length}{" "}
             {pluralize(validation.drifted.length, "selection")} can no longer be sent
           </h2>
-          <Card className="divide-y divide-line border-danger/30">
+          <div className="divide-y divide-line">
             {validation.drifted.map((entry) => (
               <div
                 key={entry.opportunityId}
@@ -155,12 +164,12 @@ export default async function ReviewPage() {
                 <div className="text-[13px] text-danger">{DRIFT_REASON_LABELS[entry.reason]}</div>
               </div>
             ))}
-          </Card>
-          <p className="text-[13px] text-muted">
+          </div>
+          <p className="border-t border-line px-5 py-3 text-[13px] text-muted">
             These changed in Salesforce after you selected them. They are excluded from
             the send — no recipient is substituted.
           </p>
-        </section>
+        </Card>
       ) : null}
 
       {/*
@@ -171,7 +180,7 @@ export default async function ReviewPage() {
         copy of the composer for editing outside a send.
       */}
       <section className="space-y-3">
-        <h2 className="font-semibold text-ink">The email these recipients will receive</h2>
+        <h2 className="text-[15px] font-semibold text-ink">The email these recipients will receive</h2>
         <EmailComposer
           key={`${draft.id}:${draft.emailRevision}`}
           campaignId={draft.id}

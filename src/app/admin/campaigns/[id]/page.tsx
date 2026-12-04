@@ -71,14 +71,14 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
     : undefined;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
             ← Dashboard
           </ButtonLink>
           <h1 className="text-[24px] font-semibold tracking-tight text-ink">{summary.name}</h1>
-          <p className="mt-1 text-[15px] text-muted">
+          <p className="mt-1 text-[14px] text-muted">
             {summary.period} · launched {formatDay(summary.startedAt ?? summary.createdAt)}
             {summary.completedAt ? ` · closed ${formatDay(summary.completedAt)}` : ""}
           </p>
@@ -116,8 +116,8 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
       </div>
 
       {summary.unreachedCount > 0 ? (
-        <Card className="space-y-3 p-5">
-          <p role="status">{summary.unreachedCount} approved opportunities have no invitation items. This campaign cannot close until the shortfall is reviewed.</p>
+        <Card className="space-y-3 border-amber-200 bg-amber-50/60 p-5 text-[14px] text-body">
+          <p role="status" className="font-semibold text-amber-900">{summary.unreachedCount} approved opportunities have no invitation items. This campaign cannot close until the shortfall is reviewed.</p>
           <p>{summary.recoverableCount} can safely resume for contacts never provisioned. Remaining work needs review of routing, eligibility or an existing invitation; issued links are never expanded.</p>
           {summary.status === "IN_PROGRESS" && summary.recoverableCount > 0 ? <ActionButton action={resumeLaunchAction.bind(null, summary.id)} pendingLabel="Resuming…" confirm="Resume only approved opportunities for eligible contacts with no existing invitation?">Resume unsent invitations</ActionButton> : null}
           {summary.needsReview.length > 0 ? (
@@ -162,8 +162,8 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </Card>
       ) : null}
       {summary.excluded.length > 0 ? (
-        <Card className="space-y-2 p-5">
-          <p className="font-semibold text-ink">Excluded from this campaign</p>
+        <Card className="space-y-2 p-5 text-body">
+          <p className="text-[15px] font-semibold text-ink">Excluded from this campaign</p>
           <ul className="space-y-2 text-[14px]">
             {summary.excluded.map((row) => (
               <li key={row.opportunityId} className="flex flex-wrap items-center justify-between gap-2">
@@ -182,8 +182,8 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </Card>
       ) : null}
       {summary.excludedAtSend.length > 0 ? (
-        <Card className="space-y-2 p-5">
-          <p className="font-semibold text-ink">
+        <Card className="space-y-2 p-5 text-body">
+          <p className="text-[15px] font-semibold text-ink">
             {summary.excludedAtSend.length === 1 ? "1 selection" : `${summary.excludedAtSend.length} selections`} left out at send
           </p>
           <ul className="list-disc pl-5 text-[14px]">
@@ -196,11 +196,11 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </Card>
       ) : null}
       {summary.unresolvedDeliveryCount > 0 ? (
-        <Card className="p-5"><p role="status">{summary.unresolvedDeliveryCount} invitation or reminder deliveries are pending or unresolved. Automatic replay is blocked. Reconcile provider records before any replacement. An interrupted reminder may have invalidated the previous link; uninterrupted link access cannot be guaranteed.</p></Card>
+        <Card className="border-amber-200 bg-amber-50/60 p-5 text-[14px] text-amber-900"><p role="status">{summary.unresolvedDeliveryCount} invitation or reminder deliveries are pending or unresolved. Automatic replay is blocked. Reconcile provider records before any replacement. An interrupted reminder may have invalidated the previous link; uninterrupted link access cannot be guaranteed.</p></Card>
       ) : null}
 
       {attestations.length > 0 ? (
-        <Card className="space-y-2 p-5">
+        <Card className="space-y-2 border-sky-200 bg-sky-50/60 p-5 text-[14px] text-body">
           <p role="status" className="font-semibold text-ink">
             {attestations.length === 1 ? "1 response was" : `${attestations.length} responses were`} recorded as synced by hand.
           </p>
@@ -214,7 +214,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </Card>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
         <StatTile
           label="Opportunities"
           value={summary.opportunityCount}
@@ -222,7 +222,13 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         />
         <StatTile label="Contacts" value={summary.recipientCount} />
         <StatTile label="Organizations" value={summary.organizationCount} />
-        <StatTile label="Completed" value={summary.completedCount} tone="success" />
+        <StatTile
+          label="Completed"
+          value={summary.completedCount}
+          tone="success"
+          progress={summary.recipientCount > 0 ? summary.completedCount / summary.recipientCount : 0}
+          hint={`of ${summary.recipientCount} contacts`}
+        />
         <StatTile
           label="Sync errors"
           value={summary.syncErrorCount}
@@ -230,9 +236,13 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
         <StatTile label="Emails sent" value={summary.emailsSent} />
-        <StatTile label="Opened" value={summary.openedCount} />
+        <StatTile
+          label="Opened"
+          value={summary.openedCount}
+          progress={summary.recipientCount > 0 ? summary.openedCount / summary.recipientCount : 0}
+        />
         <StatTile label="Started" value={summary.startedCount} tone="warning" />
         <StatTile
           label="Send failures"
@@ -249,7 +259,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-ink">Recipients</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Recipients</h2>
         <RecipientTable
           recipients={summary.recipients}
           reconcileInvitation={(recipient) =>
@@ -281,7 +291,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-[17px] font-semibold tracking-tight text-ink">
+        <h2 className="text-[15px] font-semibold text-ink">
           Submitted updates <span className="font-normal text-muted">({responses.length})</span>
         </h2>
 
@@ -293,7 +303,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         ) : (
           <Card className="divide-y divide-line">
             {responses.map((response) => (
-              <div key={response.id} className="px-5 py-4">
+              <div key={response.id} className="px-5 py-4 hover:bg-canvas/40">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="font-semibold text-ink">{response.customerName}</div>

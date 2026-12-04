@@ -152,19 +152,19 @@ export function RecipientTable({
       <div className="hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-[0.1em] text-muted">
-              <th className="px-5 py-3 font-semibold">Contact</th>
-              <th className="px-5 py-3 font-semibold">Organization</th>
-              <th className="px-5 py-3 text-right font-semibold">Opportunities</th>
-              <th className="px-5 py-3 text-center font-semibold">Sent</th>
-              <th className="px-5 py-3 text-center font-semibold">Opened</th>
-              <th className="px-5 py-3 text-center font-semibold">Completed</th>
-              <th className="px-5 py-3 font-semibold">Status</th>
+            <tr className="border-b border-line bg-canvas/60 text-[11px] uppercase tracking-[0.06em] text-muted">
+              <th className="px-5 py-2.5 font-semibold">Contact</th>
+              <th className="px-5 py-2.5 font-semibold">Organization</th>
+              <th className="px-5 py-2.5 text-right font-semibold">Opportunities</th>
+              <th className="px-5 py-2.5 text-center font-semibold">Sent</th>
+              <th className="px-5 py-2.5 text-center font-semibold">Opened</th>
+              <th className="px-5 py-2.5 text-center font-semibold">Completed</th>
+              <th className="px-5 py-2.5 font-semibold">Status</th>
             </tr>
           </thead>
           <tbody>
             {recipients.map((recipient) => (
-              <tr key={recipient.recipientId} className="border-b border-line last:border-0">
+              <tr key={recipient.recipientId} className="border-b border-line last:border-0 hover:bg-canvas/40">
                 <td className="px-5 py-4">
                   <div className="font-semibold text-ink">{recipient.contactName}</div>
                   <div className="text-[13px] text-muted">{recipient.contactEmail}</div>
