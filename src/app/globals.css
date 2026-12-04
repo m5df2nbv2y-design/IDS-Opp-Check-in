@@ -11,6 +11,7 @@
 .ids-nav-link:hover { background:#ffffff0d; color:white; }
 .ids-nav-active { background:#ffffff1a; color:white; }
 .ids-nav-active::before { background:var(--color-brand); }
+.ids-nav-link:focus-visible { outline:2px solid #ffffff59; outline-offset:-2px; }
 .ids-mobile-nav { display:none; }
 .ids-filters input:not([type=checkbox]),.ids-filters select { display:block; max-width:100%; }
 .ids-selection-bar { position:fixed; bottom:20px; left:240px; right:0; z-index:20; padding:0 32px; pointer-events:none; }

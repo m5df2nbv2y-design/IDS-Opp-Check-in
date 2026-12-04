@@ -58,7 +58,7 @@ export function EmailComposer({ campaignId, initial, selectedCount, compact = fa
   return (
     <Card className="p-5 sm:p-6">
       {compact ? null : <>
-        <h2 className="text-xl font-semibold text-ink">Prepare your check-in email</h2>
+        <h2 className="text-[15px] font-semibold text-ink">Prepare your check-in email</h2>
         <p className="mt-2 text-sm text-muted">Choose the standard invitation or write a custom message for this campaign. This shared draft is visible to the other admins.</p>
       </>}
       {compact ? <p className="text-sm text-muted">Choose the standard invitation or write a custom message. This shared draft is visible to the other admins, and saving does not send.</p> : null}

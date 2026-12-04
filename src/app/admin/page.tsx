@@ -6,7 +6,7 @@ import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { SelectionBar } from "@/components/admin/selection-bar";
 import { SelectionFilters } from "@/components/admin/selection-filters";
 import { SignalList, type SignalListItem } from "@/components/admin/signal-list";
-import { Card, StatTile } from "@/components/ui/primitives";
+import { BarList, Card, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDay, pluralize } from "@/lib/format";
 import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 import {
@@ -116,7 +116,6 @@ export default async function AdminDashboardPage({
     label: stage.label,
     value: shownRows.filter((row) => row.currentStage === stage.value).reduce((sum, row) => sum + row.amount, 0),
   }));
-  const maxStage = Math.max(1, ...byStage.map((stage) => stage.value));
   const activeStatus = typeof params.status === "string" ? params.status : "";
   const tabs = [
     { status: "", label: "All", count: shownOpportunities },
@@ -191,23 +190,9 @@ export default async function AdminDashboardPage({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="p-5 lg:col-span-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold text-ink">Pipeline by stage</h2>
-            <span className="text-[12px] text-muted">{filtered ? "Open value shown" : "Open value"}</span>
-          </div>
-          <ul className="mt-4 space-y-2.5 text-[13px]">
-            {byStage.map((stage) => (
-              <li key={stage.label} className="flex items-center gap-3">
-                <div className="relative h-8 flex-1 overflow-hidden rounded bg-canvas">
-                  <div className="absolute inset-y-0 left-0 rounded bg-brand/15" style={{ width: `${(stage.value / maxStage) * 100}%` }} />
-                  <span className="absolute inset-y-0 left-3 flex items-center font-medium text-ink">{stage.label}</span>
-                </div>
-                <span className="w-20 text-right font-medium tabular-nums text-ink">{formatCompactAmount(stage.value)}</span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Panel className="lg:col-span-3" title="Pipeline by stage" aside={filtered ? "Open value shown" : "Open value"}>
+          <BarList rows={byStage.map((stage) => ({ label: stage.label, value: stage.value, display: formatCompactAmount(stage.value) }))} />
+        </Panel>
         <Card className="p-5 lg:col-span-2">
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-semibold text-ink">Recent campaigns</h2>
