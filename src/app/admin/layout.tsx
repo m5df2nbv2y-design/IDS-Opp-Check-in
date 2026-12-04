@@ -34,7 +34,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="ids-admin min-h-dvh bg-canvas">
       <aside className="ids-sidebar">
-        <Link href="/admin" aria-label="IDS dashboard" className="mx-6 mt-6 flex justify-center rounded-xl bg-white p-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={219} height={128} className="h-auto w-36" /></Link>
+        <Link href="/admin" aria-label="IDS dashboard" className="mx-6 mt-6 flex justify-center rounded-xl bg-white p-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={766} height={385} className="h-auto w-36" /></Link>
         <p className="px-6 pb-6 pt-4 text-sm font-semibold text-white">{brand.productName}</p>
         <AdminNav />
         <p className="mt-auto px-6 py-8 text-xs leading-relaxed text-white/65">Designed to inspire.<br />Built to last.</p>
