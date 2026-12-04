@@ -82,6 +82,7 @@ export async function setSelectionAction(opportunityIds: string[], selected: boo
   await setSelection({ campaignId: draft.id, opportunityIds, selected, actor });
   revalidatePath("/admin");
   revalidatePath("/admin/campaigns/review");
+  revalidatePath("/admin/outbox");
 }
 
 /**
@@ -113,6 +114,7 @@ export async function clearSelectionsAction() {
   await clearSelections(draft.id);
   revalidatePath("/admin");
   revalidatePath("/admin/campaigns/review");
+  revalidatePath("/admin/outbox");
 }
 
 type ActionRefusal = { error: string };
@@ -358,6 +360,7 @@ export async function setAgencyPrincipalAction(accountId: string, principal: Pri
   }
   const refused = await refreshOrRefuse(actor);
   revalidatePath("/admin/outbox");
+  revalidatePath("/admin/campaigns/review");
   revalidatePath("/admin");
   if (refused) return { error: `Saved, but the Salesforce refresh didn't finish, so the dashboard still shows the old recipients. Click Refresh from Salesforce to apply it.` };
 }
