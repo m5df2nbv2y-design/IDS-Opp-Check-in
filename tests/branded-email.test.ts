@@ -100,3 +100,25 @@ describe("personal note above the card (Josh, 2026-12-08)", () => {
     expect(buildReminderEmail(input).html).not.toContain("We are trying something new this year");
   });
 });
+
+describe("Josh's signature under the personal note (Josh, 2026-12-08)", () => {
+  it("sits after the sign-off and before the branded card", () => {
+    const { html } = buildInviteEmail(input);
+    const signOff = html.indexOf("Thanks,<br>Josh and Jason");
+    const signature = html.indexOf("Project Manager");
+    expect(signOff).toBeGreaterThan(-1);
+    expect(signature).toBeGreaterThan(signOff);
+    expect(signature).toBeLessThan(html.indexOf('class="card"'));
+    expect(html).toContain("O: 970.641.1747 x1007");
+    expect(html).toContain("C: 970.596.7030");
+    expect(html).toContain('href="mailto:josh.young@idsculpture.com"');
+    expect(html).toContain('href="https://idsculpture.com/"');
+    expect(html).not.toContain("safelinks");
+  });
+
+  it("is in the plain-text version too, and not on reminders", () => {
+    const { text } = buildInviteEmail(input);
+    expect(text).toContain("Josh and Jason\n\nJosh Young\nProject Manager\nO: 970.641.1747 x1007\nC: 970.596.7030\nJosh.young@idsculpture.com\nhttps://idsculpture.com/");
+    expect(buildReminderEmail(input).html).not.toContain("Project Manager");
+  });
+});

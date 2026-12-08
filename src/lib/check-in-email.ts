@@ -33,6 +33,16 @@ const personalNote = (name: string) => [
   "Thanks,\nJosh and Jason",
 ];
 
+/** Josh's Outlook signature, under the note (Josh, 2026-12-08). Plain lines, as Outlook shows it. */
+const SIGNATURE_LINES = ["Project Manager", "O: 970.641.1747 x1007", "C: 970.596.7030"];
+const SIGNATURE_TEXT = ["Josh Young", ...SIGNATURE_LINES, "Josh.young@idsculpture.com", "https://idsculpture.com/"].join("\n");
+const SIGNATURE_HTML = [
+  "<strong>Josh Young</strong>",
+  ...SIGNATURE_LINES,
+  '<a href="mailto:josh.young@idsculpture.com" style="color:#0563C1;">Josh.young@idsculpture.com</a>',
+  '<a href="https://idsculpture.com/" style="color:#0563C1;">IDSculpture</a>',
+].join("<br>");
+
 const projects = (count: number) => `${count} open ${pluralize(count, "project", "projects")}`;
 const reviewLabel = (count: number) => (count === 1 ? "Review my project" : `Review my ${count} projects`);
 
@@ -63,7 +73,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
     campaignId: input.campaignId,
     contactId: input.contactId,
     text: [
-      personalNote(name).join("\n\n"),
+      [...personalNote(name), SIGNATURE_TEXT].join("\n\n"),
       "",
       "----------",
       "",
@@ -90,7 +100,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
       buttonUrl: input.checkInUrl,
       note: "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
       assetBaseUrl: input.assetBaseUrl,
-      personalNote: personalNote(escapeHtml(name)),
+      personalNote: [...personalNote(escapeHtml(name)), SIGNATURE_HTML],
     }),
   };
 }
