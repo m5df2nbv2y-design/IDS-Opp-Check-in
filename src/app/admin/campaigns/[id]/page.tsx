@@ -77,8 +77,8 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
-            ← Dashboard
+          <ButtonLink href="/admin/campaigns" variant="ghost" size="sm" className="-ml-3 mb-1">
+            ← Campaigns
           </ButtonLink>
           <h1 className="text-[24px] font-semibold tracking-tight text-ink">{summary.name}</h1>
           <p className="mt-1 text-[14px] text-muted">
