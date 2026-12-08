@@ -248,7 +248,7 @@ export async function buildPipelineReport(): Promise<PipelineReport> {
       selectedAt: selection.selectedAt,
       selectedBy: selection.selectedBy,
       contactedAt: item?.recipient.sentAt ?? null,
-      responseStage: item?.updatedStatus ? stageLabel(item.updatedStatus) : null,
+      responseStage: item?.skippedAt ? "Skipped by contact" : item?.updatedStatus ? stageLabel(item.updatedStatus) : null,
       submittedAt: item?.submittedAt ?? null,
       updatedCloseDate: item?.updatedCloseDate ?? null,
       syncStatus: item?.syncStatus ?? null,

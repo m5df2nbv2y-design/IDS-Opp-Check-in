@@ -37,6 +37,8 @@ export type RecipientOpportunity = {
   currentCloseDate: string | null;
   selectedLossReason: string | null;
   comment: string;
+  /** Skipped by the contact: no answer recorded. */
+  skipped?: boolean;
 };
 /** "City, ST", either part alone, or null when both are blank. */
 export function formatSiteLocation(city: string | null | undefined, state: string | null | undefined): string | null {

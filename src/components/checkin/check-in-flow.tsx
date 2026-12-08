@@ -43,7 +43,8 @@ type Props = {
 };
 
 type Answer = {
-  status: "OPEN" | "CLOSED_LOST" | null;
+  /** SKIP: the contact doesn't recognise the project; nothing is recorded (Josh, 2026-12-08). */
+  status: "OPEN" | "CLOSED_LOST" | "SKIP" | null;
   stage: OpportunityStage | null;
   closeDate: string;
   dateConfirmed: boolean;
@@ -59,14 +60,14 @@ const choiceStyle = (selected: boolean) => `min-h-14 rounded-[10px] border px-5 
 
 export function CheckInFlow({ token, contactName, items, lossReasons, preview = false }: Props) {
   const [answers, setAnswers] = useState<Answer[]>(() => items.map((item) => ({
-    status: item.selectedStage ? item.selectedStage === "CLOSED_LOST" ? "CLOSED_LOST" : "OPEN" : null,
+    status: item.skipped ? "SKIP" : item.selectedStage ? item.selectedStage === "CLOSED_LOST" ? "CLOSED_LOST" : "OPEN" : null,
     stage: item.selectedStage,
     closeDate: item.selectedCloseDate ?? item.currentCloseDate ?? "",
     dateConfirmed: !!item.selectedStage && item.selectedStage !== "CLOSED_LOST",
     lossReason: item.selectedLossReason ?? "",
     comment: item.comment,
   })));
-  const [index, setIndex] = useState(() => Math.max(0, items.findIndex((item) => !item.selectedStage)));
+  const [index, setIndex] = useState(() => Math.max(0, items.findIndex((item) => !item.selectedStage && !item.skipped)));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -77,9 +78,10 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
   const item = items[index];
   const answer = answers[index];
   const closing = answer.status === "CLOSED_LOST";
-  const ready = closing
+  const skipped = answer.status === "SKIP";
+  const ready = skipped || (closing
     ? lossReasons.some((reason) => reason.value === answer.lossReason)
-    : answer.status === "OPEN" && validResponseDate(answer.closeDate) && answer.dateConfirmed && !!answer.stage;
+    : answer.status === "OPEN" && validResponseDate(answer.closeDate) && answer.dateConfirmed && !!answer.stage);
 
   const controllerRef = useRef<SubmissionController | null>(null);
   const answersRef = useRef(answers);
@@ -121,7 +123,7 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
     return fetch(`/api/checkin/${token}/responses`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: JSON.stringify(value.status === "SKIP" ? { itemId: items[position].id, skip: true } : {
         flowVersion: 2,
         itemId: items[position].id,
         stage: shut ? "CLOSED_LOST" : value.stage,
@@ -150,7 +152,7 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
       });
       controllerRef.current.describeAnswer = answerKeyAt;
       items.forEach((saved, position) => {
-        if (saved.selectedStage) controllerRef.current!.restoreSavedAnswer(position, answerKey(restoredAnswers.current[position]));
+        if (saved.selectedStage || saved.skipped) controllerRef.current!.restoreSavedAnswer(position, answerKey(restoredAnswers.current[position]));
       });
     }
     return controllerRef.current;
@@ -187,8 +189,19 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
     );
   }
 
-  async function handleNext() {
-    if (!ready || busy || waiting) return;
+  /** Records the skip, then advances exactly like Next. */
+  function skipProject() {
+    if (busy || waiting) return;
+    const next = answersRef.current.map((entry, position) => position === index
+      ? { status: "SKIP" as const, stage: null, closeDate: "", dateConfirmed: false, lossReason: "", comment: "" }
+      : entry);
+    answersRef.current = next;
+    setAnswers(next);
+    void handleNext(true);
+  }
+
+  async function handleNext(skipping = false) {
+    if ((!ready && !skipping) || busy || waiting) return;
     setBusy(true);
     setError(null);
     try {
@@ -253,7 +266,9 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
       <ul className="mt-6 divide-y divide-line rounded-[10px] border border-line">
         {items.map((entry, position) => <li key={entry.id} className="px-4 py-3">
           <p className="text-[15px] font-semibold text-ink">{entry.projectName}</p>
-          <p className="mt-0.5 text-[13px] text-muted">{answers[position].status === "CLOSED_LOST"
+          <p className="mt-0.5 text-[13px] text-muted">{answers[position].status === "SKIP"
+            ? "Skipped · we'll look into it"
+            : answers[position].status === "CLOSED_LOST"
             ? `Closed Lost · ${lossReasons.find((reason) => reason.value === answers[position].lossReason)?.label ?? ""}`
             : `Open · ${formatShortDate(answers[position].closeDate)} · ${WIN_PROBABILITIES.find((probability) => probability.stage === answers[position].stage)?.label ?? ""}`}</p>
         </li>)}
@@ -304,12 +319,17 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
             </div>
           </fieldset> : null}
         </div> : null}
+        {skipped ? <p role="status" className="mt-6 rounded-lg bg-canvas px-4 py-3 text-[14px] text-body">You skipped this project. Choose a status above if you&apos;d like to answer it instead.</p> : null}
+        <div className="mt-7 border-t border-line pt-5">
+          <p className="text-[14px] text-muted">Not familiar with this project?</p>
+          <button type="button" disabled={busy || waiting} onClick={skipProject} className="mt-2 rounded-lg border border-line-strong bg-white px-4 py-2.5 text-[14px] font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft disabled:opacity-50">Skip project</button>
+        </div>
       </article>
     </main>
     <footer className="ids-recipient-footer fixed inset-x-0 bottom-0">
       <div className="mx-auto max-w-lg px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
         {error ? <p role="alert" className="mb-3 text-sm text-danger">{error}</p> : null}
-        <Button size="lg" disabled={!ready || busy || waiting} onClick={handleNext}>
+        <Button size="lg" disabled={!ready || busy || waiting} onClick={() => handleNext()}>
           {waiting ? `Please wait ${secondsLeft}s…` : busy ? "Saving…" : index === items.length - 1 ? "Submit updates" : "Next project →"}
         </Button>
       </div>

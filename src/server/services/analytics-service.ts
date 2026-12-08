@@ -80,6 +80,7 @@ export type CampaignResults = {
   closeDateUpdated: Tally;
   /** Answered with the same stage and close date. */
   confirmedNoChange: Tally;
+  skipped: Tally;
   /** Answers the app wrote back to Salesforce. */
   writtenToSalesforce: number;
 };
@@ -107,6 +108,7 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
 
   const responded = items.filter((item) => item.submittedAt !== null);
   const closedOut = responded.filter((item) => isClosedStage(item.updatedStatus));
+  const skippedItems = responded.filter((item) => item.skippedAt !== null);
   const stageMoved = responded.filter(
     (item) => item.updatedStatus !== null && item.updatedStatus !== item.previousStatus && !isClosedStage(item.updatedStatus),
   );
@@ -139,8 +141,8 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
     closedOutValue: sum(closedOut),
     closeDateMovedCount: closeDateMoved.length,
     closeDateMovedValue: sum(closeDateMoved),
-    confirmedNoChangeCount: responded.length - stageMoved.length - closedOut.length,
-    confirmedNoChangeValue: sum(responded) - sum(stageMoved) - sum(closedOut),
+    confirmedNoChangeCount: responded.length - stageMoved.length - closedOut.length - skippedItems.length,
+    confirmedNoChangeValue: sum(responded) - sum(stageMoved) - sum(closedOut) - sum(skippedItems),
     withheldCount: items.filter((item) => item.syncStatus === "WITHHELD").length,
     movements: responded.map((item) => ({
       opportunityName: item.projectName ?? item.opportunityName,
@@ -246,7 +248,7 @@ export async function getCampaignResults(): Promise<CampaignResults> {
       where: { recipient: { sentAt: { not: null }, campaign: { status: { not: "DRAFT" } } } },
       select: {
         opportunityId: true, amount: true, submittedAt: true, syncStatus: true,
-        previousStatus: true, updatedStatus: true, previousCloseDate: true, updatedCloseDate: true,
+        previousStatus: true, updatedStatus: true, previousCloseDate: true, updatedCloseDate: true, skippedAt: true,
       },
     }),
   ]);
@@ -268,7 +270,8 @@ export async function getCampaignResults(): Promise<CampaignResults> {
   const dateChanged = (row: (typeof rows)[number]) =>
     row.updatedCloseDate !== null && row.updatedCloseDate.getTime() !== (row.previousCloseDate?.getTime() ?? NaN);
   const tally = (list: typeof rows): Tally => ({ count: list.length, value: list.reduce((total, row) => total + row.amount, 0) });
-  const open = answered.filter((row) => !closed(row));
+  const skipped = answered.filter((row) => row.skippedAt !== null);
+  const open = answered.filter((row) => !closed(row) && row.skippedAt === null);
 
   return {
     campaignCount,
@@ -279,6 +282,7 @@ export async function getCampaignResults(): Promise<CampaignResults> {
     closedOut: tally(answered.filter(closed)),
     closeDateUpdated: tally(open.filter(dateChanged)),
     confirmedNoChange: tally(open.filter((row) => !stageChanged(row) && !dateChanged(row))),
+    skipped: tally(skipped),
     writtenToSalesforce: answered.filter((row) => row.syncStatus === "SYNCED").length,
   };
 }

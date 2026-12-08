@@ -75,7 +75,7 @@ export default async function CheckInPage({ params }: PageProps<"/checkin/[token
     id: item.id, projectName: item.projectName, location: item.location ?? null, createdDate: item.createdDate ?? null,
     selectedStage: item.selectedStage, selectedCloseDate: item.selectedCloseDate,
     currentCloseDate: item.currentCloseDate, selectedLossReason: item.selectedLossReason ?? null,
-    comment: item.comment,
+    comment: item.comment, skipped: item.skipped ?? false,
   }));
   return <CheckInFlow token={token} contactName={session.contactName} items={items} lossReasons={lossReasons} />;
 }

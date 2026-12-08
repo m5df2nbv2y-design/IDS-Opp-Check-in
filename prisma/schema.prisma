@@ -235,6 +235,11 @@ model CheckInOpportunity {
   repComment     String?
   lossReason     String?
   submittedAt    DateTime?
+  /// The contact skipped this project, e.g. it isn't theirs (Josh, 2026-12-08).
+  /// No answer is kept and nothing goes to Salesforce; IDS reviews it.
+  skippedAt      DateTime?
+  skipReviewedAt DateTime?
+  skipReviewedBy String?
 
   /// Close date modelling for the confirmed future write scope
   /// (StageName + CloseDate). `previousCloseDate` is the value snapshotted from
@@ -244,7 +249,7 @@ model CheckInOpportunity {
   previousCloseDate DateTime?
   updatedCloseDate  DateTime?
 
-  /// PENDING | SYNCED | FAILED | SKIPPED
+  /// PENDING | SYNCED | FAILED | SKIPPED | CONTACT_SKIPPED (never written)
   syncStatus   String    @default("PENDING")
   syncedAt     DateTime?
   syncError    String?
