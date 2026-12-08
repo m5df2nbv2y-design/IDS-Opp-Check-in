@@ -22,6 +22,17 @@ type CheckInEmailInput = {
 const LOGO_PATH = "/brand/email-logo.png";
 const FOOTER_PATH = "/brand/email-footer.jpg";
 
+/**
+ * Josh's personal note, typed like an ordinary email above the branded card so
+ * the invitation doesn't read as a mass mailing (Josh, 2026-12-08). Invitations only.
+ */
+const personalNote = (name: string) => [
+  `Hi ${name},`,
+  "We are trying something new this year in the hopes that this will streamline our project check-ins. Below is a link to all the projects we have on file with you. If you wouldn't mind completing the form, this should only take about a minute.",
+  "Happy to answer any questions. Feel free to call our office.",
+  "Thanks,\nJosh and Jason",
+];
+
 const projects = (count: number) => `${count} open ${pluralize(count, "project", "projects")}`;
 const reviewLabel = (count: number) => (count === 1 ? "Review my project" : `Review my ${count} projects`);
 
@@ -52,6 +63,10 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
     campaignId: input.campaignId,
     contactId: input.contactId,
     text: [
+      personalNote(name).join("\n\n"),
+      "",
+      "----------",
+      "",
       `Hi ${name},`,
       "",
       openingText,
@@ -75,6 +90,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
       buttonUrl: input.checkInUrl,
       note: "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
       assetBaseUrl: input.assetBaseUrl,
+      personalNote: personalNote(escapeHtml(name)),
     }),
   };
 }
@@ -129,7 +145,12 @@ type EmailLayout = {
   buttonUrl: string;
   note: string;
   assetBaseUrl?: string;
+  /** Paragraphs (already escaped) typed above the card like a normal email; line breaks become <br>. */
+  personalNote?: string[];
 };
+
+/** Aptos 12pt, the Outlook default, so the note looks typed rather than designed. */
+const NOTE_FONT = "font-family:Aptos,'Aptos Display',Calibri,Arial,sans-serif;font-size:12pt;line-height:1.4;color:#000000;";
 
 /** Inline styles for a custom body's formatting, matching the surrounding copy. */
 const EMAIL_BODY_STYLE: EmailStyle = {
@@ -177,6 +198,11 @@ function renderEmail(layout: EmailLayout): string {
     `<td width="32%" valign="top" class="kpi" style="padding:12px 14px;background:#FAFAFA;border:1px solid ${c.line};border-radius:8px;font-size:13px;line-height:18px;"><div class="ink kpi-v" style="font-size:18px;line-height:24px;font-weight:600;color:${c.ink};">${value}</div><div class="muted" style="color:${c.muted};">${label}</div></td>`;
   const gap = `<td width="2%" style="font-size:0;line-height:0;">&nbsp;</td>`;
   const shortUrl = layout.buttonUrl.replace(/^https?:\/\//, "");
+  const note = layout.personalNote
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="background:#ffffff;"><tr><td style="padding:16px 20px 4px;${NOTE_FONT}">${layout.personalNote
+        .map((paragraph) => `<p style="margin:0 0 12pt;${NOTE_FONT}">${paragraph.replace(/\n/g, "<br>")}</p>`)
+        .join("")}</td></tr></table>`
+    : "";
 
   return `<!doctype html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
@@ -189,6 +215,7 @@ function renderEmail(layout: EmailLayout): string {
 </head>
 <body style="margin:0;padding:0;background:${CANVAS};">
   <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${CANVAS};opacity:0;">${escapeHtml(layout.preheader)}</div>
+  ${note}
   <table role="presentation" class="canvas" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${CANVAS}" style="background:${CANVAS};">
     <tr>
       <td align="center" style="padding:32px 12px;">

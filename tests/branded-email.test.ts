@@ -71,3 +71,32 @@ describe("preview images", () => {
     expect(html).not.toContain("example.invalid/brand");
   });
 });
+
+describe("personal note above the card (Josh, 2026-12-08)", () => {
+  it("opens the invitation like a typed email, in Aptos 12pt, before the branded card", () => {
+    const { html } = buildInviteEmail(input);
+    const note = html.indexOf("We are trying something new this year");
+    expect(note).toBeGreaterThan(-1);
+    expect(note).toBeLessThan(html.indexOf('class="card"'));
+    expect(html.indexOf("mso-hide:all")).toBeLessThan(note); // the hidden preheader still comes first
+    expect(html).toContain("font-family:Aptos,");
+    expect(html).toContain("font-size:12pt;");
+    expect(html).toContain(">Hi Pat,</p>");
+    expect(html).toContain("Thanks,<br>Josh and Jason");
+  });
+
+  it("escapes the contact's name", () => {
+    const { html } = buildInviteEmail({ ...input, contactName: "<b>Pat</b> Example" });
+    expect(html).toContain(">Hi &lt;b&gt;Pat&lt;/b&gt;,</p>");
+  });
+
+  it("starts the plain-text version with the same note", () => {
+    const { text } = buildInviteEmail(input);
+    expect(text.startsWith("Hi Pat,\n\nWe are trying something new this year")).toBe(true);
+    expect(text).toContain("Thanks,\nJosh and Jason");
+  });
+
+  it("is not added to reminders", () => {
+    expect(buildReminderEmail(input).html).not.toContain("We are trying something new this year");
+  });
+});
