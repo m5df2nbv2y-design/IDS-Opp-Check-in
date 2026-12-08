@@ -29,7 +29,7 @@ const FOOTER_PATH = "/brand/email-footer.jpg";
 const personalNote = (name: string) => [
   `Hi ${name},`,
   "We are trying something new this year in the hopes that this will streamline our project check-ins. Below is a link to all the projects we have on file with you. If you wouldn't mind completing the form, this should only take about a minute.",
-  "Happy to answer any questions. Feel free to call our office.",
+  "Please feel free to call our office if you have any questions.",
   "Thanks,\nJosh and Jason",
 ];
 
