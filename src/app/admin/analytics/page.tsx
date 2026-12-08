@@ -3,7 +3,6 @@ import {
   Card,
   EmptyState,
   Panel,
-  StageBadge,
   StageChange,
   StatTile,
   SyncStatusBadge,
@@ -178,40 +177,6 @@ export default async function AnalyticsPage() {
             <BarList rows={evidence.bySource.map((row) => ({ label: row.source.replaceAll("_", " ").toLowerCase(), value: row.count, display: row.count.toLocaleString("en-US") }))} />
           </Panel>
         </div>
-
-        {evidence.sampleTimeline ? (
-          <Card as="section" className="overflow-x-auto">
-            <h3 className="border-b border-line px-5 py-3.5 text-[15px] font-semibold text-ink">
-              Example timeline <span className="font-normal text-muted">· {evidence.sampleTimeline.opportunityName}</span>
-            </h3>
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-                  <th className="px-5 py-2.5 font-semibold">Observed</th>
-                  <th className="py-2.5 pr-4 font-semibold">Source</th>
-                  <th className="py-2.5 pr-4 font-semibold">Stage</th>
-                  <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
-                  <th className="py-2.5 pr-5 font-semibold">Close date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {evidence.sampleTimeline.rows.map((row, index) => (
-                  <tr key={index}>
-                    <td className="whitespace-nowrap px-5 py-2.5 tabular-nums text-muted">{formatDateTime(row.observedAt)}</td>
-                    <td className="py-2.5 pr-4">
-                      <span className="rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-medium text-muted">
-                        {row.source.replaceAll("_", " ").toLowerCase()}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-4"><StageBadge stage={row.stage} /></td>
-                    <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{formatAmount(row.amount)}</td>
-                    <td className="py-2.5 pr-5 text-muted">{row.closeDate ? formatShortDate(row.closeDate) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
-        ) : null}
       </section>
 
       {analytics ? (
