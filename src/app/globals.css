@@ -117,6 +117,8 @@ body {
   margin-top: 1rem;
   margin-bottom: 2rem;
 }
+/* Text sits straight on the photo: a soft shadow keeps it legible over bright patches. */
+.ids-recipient-flow, .ids-recipient-message { text-shadow: 0 1px 2px #0b152473; }
 .ids-recipient-footer { background: linear-gradient(0deg, #15395ce8, #15395c00); }
 .ids-recipient input[type="date"], .ids-recipient select { color-scheme: dark; }
 .ids-recipient select option { background: #15365e; color: white; }
