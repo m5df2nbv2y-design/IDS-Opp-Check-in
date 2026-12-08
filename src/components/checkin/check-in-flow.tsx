@@ -56,7 +56,7 @@ function answerKey(value: Answer): string {
   return JSON.stringify([value.status, value.stage, value.closeDate, value.lossReason, value.comment.trim()]);
 }
 
-const choiceStyle = (selected: boolean) => `min-h-14 rounded-[10px] border px-5 py-3 text-left text-[16px] font-semibold transition-colors ${selected ? "border-brand bg-brand text-white shadow-sm" : "border-line-strong bg-white text-ink hover:border-brand/50 hover:bg-brand-soft"}`;
+const choiceStyle = (selected: boolean) => `min-h-14 rounded-xl border-2 px-5 py-3 text-left text-[16px] font-semibold text-white transition-colors ${selected ? "border-white bg-brand shadow-sm" : "border-white/70 bg-[#173f6d]/85 hover:bg-[#235485]"}`;
 
 export function CheckInFlow({ token, contactName, items, lossReasons, preview = false }: Props) {
   const [answers, setAnswers] = useState<Answer[]>(() => items.map((item) => ({
@@ -259,11 +259,11 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
   }
 
   if (done) return (
-    <main className="ids-recipient-message ids-recipient-card mx-auto max-w-lg p-6 sm:p-8">
-      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-brand">Check-in complete</p>
+    <main className="ids-recipient-message mx-auto max-w-lg px-1 py-6 sm:py-8">
+      <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-white/85">Check-in complete</p>
       <h1 className="mt-2 text-[26px] font-semibold leading-tight tracking-tight text-ink">Thank you, {firstName(contactName)}.</h1>
       <p className="mt-2 text-[15px] text-body">{preview ? "Preview complete. No answers were sent or saved." : "Your updates have been recorded. You can close this tab."}</p>
-      <ul className="mt-6 divide-y divide-line rounded-[10px] border border-line">
+      <ul className="mt-6 divide-y divide-white/25 rounded-xl border border-white/40 bg-[#102b4e]/40">
         {items.map((entry, position) => <li key={entry.id} className="px-4 py-3">
           <p className="text-[15px] font-semibold text-ink">{entry.projectName}</p>
           <p className="mt-0.5 text-[13px] text-muted">{answers[position].status === "SKIP"
@@ -278,19 +278,19 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
 
   return <div className="ids-recipient-flow flex flex-col">
     <header className="mx-auto w-full max-w-lg px-5">
-      <div className="ids-recipient-card px-4 py-3 text-[13px] text-muted">
+      <div className="px-1 py-2 text-[13px] text-muted">
         <div className="flex items-center justify-between">
-          <button type="button" disabled={!index || busy} onClick={() => goTo(index - 1)} className="font-semibold text-ink hover:text-brand disabled:invisible">← Back</button>
+          <button type="button" disabled={!index || busy} onClick={() => goTo(index - 1)} className="font-semibold text-white hover:underline disabled:invisible">← Back</button>
           <span className="tabular-nums">Project {index + 1} of {items.length}</span>
         </div>
-        <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-canvas">
+        <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/25">
           <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${((index + 1) / items.length) * 100}%` }} />
         </div>
       </div>
     </header>
     <main className="mx-auto w-full max-w-lg flex-1 px-5 pb-32 pt-3">
       {preview ? <p className="mb-5 text-sm text-white/85">Fictional preview · nothing is saved</p> : null}
-      <article key={item.id} className="ids-recipient-card p-5 sm:p-7">
+      <article key={item.id} className="px-1 py-2">
         <h1 className="text-[24px] font-semibold leading-tight tracking-tight text-ink">{item.projectName}</h1>
         {item.location ? <p className="mt-1 text-[15px] font-medium text-body">{item.location}</p> : null}
         <p className="mt-1.5 text-[13px] text-muted">Opportunity created {item.createdDate ? formatShortDate(item.createdDate) : "— date unavailable"}</p>
@@ -302,7 +302,7 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
         </fieldset>
         {closing ? <div className="mt-7">
           <label htmlFor="loss-reason" className="text-[16px] font-semibold text-ink">What is the loss reason?</label>
-          <select id="loss-reason" value={answer.lossReason} disabled={busy || !lossReasons.length} onChange={(event) => update({ lossReason: event.target.value, stage: "CLOSED_LOST" })} className="mt-3 min-h-12 w-full rounded-lg border border-line-strong bg-white px-3 text-[15px] text-ink">
+          <select id="loss-reason" value={answer.lossReason} disabled={busy || !lossReasons.length} onChange={(event) => update({ lossReason: event.target.value, stage: "CLOSED_LOST" })} className="mt-3 min-h-12 w-full rounded-xl border border-white/70 bg-[#173f6d]/85 px-3 text-[15px] text-white">
             <option value="">Select a loss reason</option>
             {lossReasons.map((reason) => <option key={reason.value} value={reason.value}>{reason.label}</option>)}
           </select>
@@ -310,8 +310,8 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
         </div> : null}
         {answer.status === "OPEN" ? <div className="mt-7">
           <label htmlFor="close-date" className="text-[16px] font-semibold text-ink">When do you expect this opportunity to close?</label>
-          <input id="close-date" type="date" required value={answer.closeDate} disabled={busy} onChange={(event) => update({ closeDate: event.target.value, dateConfirmed: false, stage: null })} className="mt-3 min-h-12 w-full rounded-lg border border-line-strong bg-white px-3 text-[15px] text-ink" />
-          {!answer.dateConfirmed ? <button type="button" disabled={busy || !validResponseDate(answer.closeDate)} onClick={() => update({ dateConfirmed: true })} className="mt-3 rounded-lg border border-line-strong bg-white px-4 py-2.5 text-[14px] font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft">Confirm date →</button> : null}
+          <input id="close-date" type="date" required value={answer.closeDate} disabled={busy} onChange={(event) => update({ closeDate: event.target.value, dateConfirmed: false, stage: null })} className="mt-3 min-h-12 w-full rounded-xl border border-white/70 bg-[#173f6d]/85 px-3 text-[15px] text-white" />
+          {!answer.dateConfirmed ? <button type="button" disabled={busy || !validResponseDate(answer.closeDate)} onClick={() => update({ dateConfirmed: true })} className="mt-3 rounded-xl border border-white/60 bg-[#173f6d]/85 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#235485]">Confirm date →</button> : null}
           {answer.dateConfirmed && validResponseDate(answer.closeDate) ? <fieldset disabled={busy} className="mt-7">
             <legend className="text-[16px] font-semibold text-ink">How likely is it that you win the project?</legend>
             <div className="mt-3 grid grid-cols-2 gap-3">
@@ -319,10 +319,10 @@ export function CheckInFlow({ token, contactName, items, lossReasons, preview = 
             </div>
           </fieldset> : null}
         </div> : null}
-        {skipped ? <p role="status" className="mt-6 rounded-lg bg-canvas px-4 py-3 text-[14px] text-body">You skipped this project. Choose a status above if you&apos;d like to answer it instead.</p> : null}
-        <div className="mt-7 border-t border-line pt-5">
+        {skipped ? <p role="status" className="mt-6 rounded-xl bg-[#102b4e]/60 px-4 py-3 text-[14px] text-body">You skipped this project. Choose a status above if you&apos;d like to answer it instead.</p> : null}
+        <div className="mt-7 border-t border-white/30 pt-5">
           <p className="text-[14px] text-muted">Not familiar with this project?</p>
-          <button type="button" disabled={busy || waiting} onClick={skipProject} className="mt-2 rounded-lg border border-line-strong bg-white px-4 py-2.5 text-[14px] font-semibold text-ink hover:border-brand/50 hover:bg-brand-soft disabled:opacity-50">Skip project</button>
+          <button type="button" disabled={busy || waiting} onClick={skipProject} className="mt-2 rounded-xl border border-white/60 bg-[#173f6d]/85 px-4 py-2.5 text-[14px] font-semibold text-white hover:bg-[#235485]">Skip project</button>
         </div>
       </article>
     </main>
