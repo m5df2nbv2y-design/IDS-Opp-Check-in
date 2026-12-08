@@ -91,6 +91,6 @@ describe("agency principal", () => {
 
     await setAgencyPrincipal({ accountId: account.id, principal: PRINCIPAL, actor: "test" });
     const [agency] = await listAgencyRecipients(draft.id);
-    expect(agency.principal).toEqual({ name: "Pat Principal", email: "pat.principal@agency.example" });
+    expect(agency.principal).toEqual({ name: "Pat Principal", email: "pat.principal@agency.example", cc: null });
   });
 });

@@ -11,6 +11,7 @@ import {
   buildReminderEmail,
 } from "@/server/integrations/email/templates/check-in-email";
 import { getSalesforceService } from "@/server/integrations/salesforce";
+import { principalCc } from "./agency-principal-service";
 import { AUDIT_EVENTS, recordAudit, sanitizeProviderError } from "./audit-service";
 import { isSettleableInvitation } from "./reconcile-service";
 import { recordSnapshot, SNAPSHOT_SOURCES } from "./snapshot-service";
@@ -426,8 +427,8 @@ export async function launchCampaign(options: {
     recipientsProvisioned += 1;
     if (!email) continue;
 
-    const result = await email.send(
-      buildInviteEmail({
+    const result = await email.send({
+      ...buildInviteEmail({
         contactName: contact.name,
         contactEmail: contact.email,
         organizationName: contact.account.name,
@@ -437,7 +438,8 @@ export async function launchCampaign(options: {
         contactId,
         copy: emailCopy,
       }),
-    ).catch(() => ({ id: "", status: "UNCERTAIN" as const, error: "Invitation acceptance is unresolved. Reconcile before sending again." }));
+      cc: principalCc(contact),
+    }).catch(() => ({ id: "", status: "UNCERTAIN" as const, error: "Invitation acceptance is unresolved. Reconcile before sending again." }));
 
     // Counted only after the outcome commits. A failed recording costs this one
     // recipient's certainty, never the rest of the launch.
@@ -703,11 +705,11 @@ export async function sendReminders(campaignId: string, actor = "admin"): Promis
       continue;
     }
     if (claim.count !== 1) continue;
-    const result = await email.send(buildReminderEmail({
+    const result = await email.send({ ...buildReminderEmail({
       contactName: recipient.contact.name, contactEmail: recipient.contact.email,
       organizationName: recipient.contact.account.name, opportunityCount: recipient.items.length,
       checkInUrl: checkInUrl(env.appBaseUrl, token.token), campaignId, contactId: recipient.contactId,
-    })).catch((): EmailSendResult => ({ id: "", status: "UNCERTAIN" }));
+    }), cc: principalCc(recipient.contact) }).catch((): EmailSendResult => ({ id: "", status: "UNCERTAIN" }));
     const safeError = sanitizeProviderError(result.error);
     const attempt = JSON.parse(metadata).attempt;
     let recorded = false;
@@ -955,7 +957,7 @@ export async function resendInvitation(input: {
   const { recipient } = claim;
   const contact = recipient.contact;
 
-  const result = await email.send(buildInviteEmail({
+  const result = await email.send({ ...buildInviteEmail({
     contactName: contact.name,
     contactEmail: contact.email,
     organizationName: contact.account.name,
@@ -964,7 +966,7 @@ export async function resendInvitation(input: {
     campaignId,
     contactId: recipient.contactId,
     copy: readEmailCopy(recipient.campaign),
-  })).catch((): EmailSendResult => ({ id: "", status: "UNCERTAIN", error: "Invitation acceptance is unresolved. Reconcile before sending again." }));
+  }), cc: principalCc(contact) }).catch((): EmailSendResult => ({ id: "", status: "UNCERTAIN", error: "Invitation acceptance is unresolved. Reconcile before sending again." }));
 
   // Anything the provider contract does not name as FAILED is unknown, never a rejection.
   const outcome: "SENT" | "FAILED" | "UNCERTAIN" = result.status === "SENT" ? "SENT" : result.status === "FAILED" ? "FAILED" : "UNCERTAIN";

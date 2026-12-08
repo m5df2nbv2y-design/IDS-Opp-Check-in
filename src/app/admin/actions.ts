@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { approveLegacyRouting, CampaignChangedError, closeOutContact, excludeShortfallOpportunity, resendBatchMessage, resendFailedInvitations, resendInvitation, restoreContact, restoreExcludedOpportunity, resumeLaunch, sendReminders, type ShortfallReason } from "@/server/services/campaign-service";
 import {
+  CampaignNameError,
   clearSelections,
   getOrCreateDraft,
+  renameDraft,
   sendDraft,
   setSelection,
 } from "@/server/services/campaign-draft-service";
@@ -352,6 +354,8 @@ export async function restoreContactAction(campaignId: string, recipientId: stri
 export async function setAgencyPrincipalAction(accountId: string, principal: Principal | null): Promise<void | ActionRefusal> {
   const actor = await requireAdminActor();
   if (principal !== null && (typeof principal?.name !== "string" || typeof principal?.email !== "string")) return { error: "Enter a name and an email address." };
+  const cc = principal?.cc;
+  if (cc != null && (typeof cc.name !== "string" || typeof cc.email !== "string")) return { error: "Enter a name and an email address for the person to copy." };
   try {
     await setAgencyPrincipal({ accountId, principal, actor });
   } catch (error) {
@@ -363,6 +367,20 @@ export async function setAgencyPrincipalAction(accountId: string, principal: Pri
   revalidatePath("/admin/campaigns/review");
   revalidatePath("/admin");
   if (refused) return { error: `Saved, but the Salesforce refresh didn't finish, so the dashboard still shows the old recipients. Click Refresh from Salesforce to apply it.` };
+}
+
+/** Names the draft campaign (Josh, 2026-12-08). Refused once it has been sent. */
+export async function renameDraftAction(campaignId: string, name: string): Promise<void | ActionRefusal> {
+  const actor = await requireAdminActor();
+  if (typeof campaignId !== "string" || typeof name !== "string") return { error: "Enter a campaign name." };
+  try {
+    await renameDraft({ campaignId, name, actor });
+  } catch (error) {
+    if (error instanceof CampaignNameError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath("/admin/campaigns/review");
+  revalidatePath("/admin");
 }
 
 export async function refreshCatalogAction(): Promise<void | ActionRefusal> {

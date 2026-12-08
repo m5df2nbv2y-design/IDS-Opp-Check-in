@@ -247,6 +247,22 @@ describe("the send path", () => {
     expect(body.saveToSentItems).toBe(true);
   });
 
+  it("copies the CC only when the message has one", async () => {
+    const fetchMock = graphFetch(202);
+    vi.stubGlobal("fetch", fetchMock);
+    await (await graphService()).send({ ...MESSAGE, cc: { email: "copy@example.invalid", name: "Casey Copy" } });
+    expect(JSON.parse(sendMailCall(fetchMock)[1].body).message.ccRecipients).toEqual([
+      { emailAddress: { address: "copy@example.invalid", name: "Casey Copy" } },
+    ]);
+  });
+
+  it("sends no ccRecipients without a CC", async () => {
+    const fetchMock = graphFetch(202);
+    vi.stubGlobal("fetch", fetchMock);
+    await (await graphService()).send(MESSAGE);
+    expect(JSON.parse(sendMailCall(fetchMock)[1].body).message).not.toHaveProperty("ccRecipients");
+  });
+
   it("adds Reply-To only when EMAIL_REPLY_TO is set", async () => {
     vi.stubEnv("EMAIL_REPLY_TO", "replies@idsculpture.test");
     const fetchMock = graphFetch(202);

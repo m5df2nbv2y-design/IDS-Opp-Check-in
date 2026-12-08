@@ -6,6 +6,8 @@ export type EmailRecipient = {
 
 export type OutboundEmail = {
   to: EmailRecipient;
+  /** Copied on the message; never the one who answers (agency principal CC). */
+  cc?: EmailRecipient;
   subject: string;
   html: string;
   text: string;

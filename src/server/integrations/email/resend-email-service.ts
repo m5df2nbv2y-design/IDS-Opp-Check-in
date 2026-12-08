@@ -19,7 +19,7 @@ export class ResendEmailService implements EmailService {
     if (!env.resendApiKey) return { id: "", status: "FAILED", error: "RESEND_API_KEY is not configured." };
     const payload = JSON.stringify({
       from: `${env.emailFromName} <${env.emailFromAddress}>`,
-      to: [message.to.email], subject: message.subject, html: message.html, text: message.text,
+      to: [message.to.email], ...(message.cc ? { cc: [message.cc.email] } : {}), subject: message.subject, html: message.html, text: message.text,
       ...(env.emailReplyTo ? { reply_to: env.emailReplyTo } : {}),
     });
     // The digest does not persist the bearer link. Identical concurrent calls

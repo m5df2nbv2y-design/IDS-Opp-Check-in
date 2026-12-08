@@ -30,7 +30,7 @@ export default async function OutboxMessagePage({ params }: PageProps<"/admin/ou
         </ButtonLink>
         <h1 className="text-[22px] font-semibold tracking-tight text-ink">{email.subject}</h1>
         <p className="mt-1 text-[15px] text-muted">
-          To {email.toName} &lt;{email.toEmail}&gt; · {formatDateTime(email.createdAt)} · via{" "}
+          To {email.toName} &lt;{email.toEmail}&gt;{email.ccEmail ? <> · cc {email.ccName} &lt;{email.ccEmail}&gt;</> : null} · {formatDateTime(email.createdAt)} · via{" "}
           {email.provider}
         </p>
       </div>
