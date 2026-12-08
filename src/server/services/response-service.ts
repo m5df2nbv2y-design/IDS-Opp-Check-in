@@ -24,6 +24,8 @@ export type CheckInSessionItem = {
   selectedCloseDate: string | null;
   comment: string;
   submitted: boolean;
+  /** The contact skipped it: no answer, flagged for IDS to review. */
+  skipped?: boolean;
   createdDate?: string | null;
   location?: string | null;
   selectedLossReason?: string | null;
@@ -89,6 +91,7 @@ export async function resolveCheckInToken(token: string): Promise<ResolveResult>
         selectedCloseDate: item.updatedCloseDate?.toISOString().slice(0, 10) ?? null,
         comment: item.repComment ?? "",
         submitted: item.submittedAt !== null,
+        skipped: item.skippedAt !== null,
       })),
     },
   };
@@ -212,6 +215,7 @@ export async function saveResponse(input: {
         repComment: comment,
         lossReason: isClosedStage(input.stage) ? input.lossReason ?? null : null,
         submittedAt: new Date(),
+        skippedAt: null,
         syncStatus: "PENDING",
         syncError: null,
       },
@@ -243,6 +247,56 @@ export async function saveResponse(input: {
   });
 
   return { ok: true, revised };
+}
+
+/**
+ * The contact doesn't recognise this project (Josh, 2026-12-08). Clears any
+ * answer, counts the project as done for completion, keeps it out of every
+ * Salesforce write (CONTACT_SKIPPED is never picked up by sync) and flags it
+ * for IDS to review. Answering it again later replaces the skip.
+ */
+export async function skipResponse(input: { token: string; itemId: string }): Promise<{ ok: true } | { ok: false; reason: "NOT_FOUND" | "ALREADY_COMPLETED" }> {
+  const resolved = await resolveCheckInToken(input.token);
+  if (!resolved.ok) return { ok: false, reason: "NOT_FOUND" };
+  if (resolved.session.completedAt) return { ok: false, reason: "ALREADY_COMPLETED" };
+  const item = await prisma.checkInOpportunity.findFirst({
+    where: { id: input.itemId, recipientId: resolved.session.recipientId },
+    include: { opportunity: { select: { accountId: true, internalRepId: true } } },
+  });
+  if (!item) return { ok: false, reason: "NOT_FOUND" };
+
+  const saved = await prisma.$transaction(async (tx) => {
+    // Same row lock and re-checks as saveResponse.
+    await tx.checkInRecipient.updateMany({ where: { id: resolved.session.recipientId }, data: { id: resolved.session.recipientId } });
+    const recipient = await tx.checkInRecipient.findUnique({ where: { id: resolved.session.recipientId } });
+    if (!recipient || recipient.tokenHash !== hashToken(input.token) || recipient.revokedAt || recipient.expiresAt <= new Date()) return "NOT_FOUND" as const;
+    if (recipient.completedAt) return "ALREADY_COMPLETED" as const;
+    const now = new Date();
+    await tx.checkInOpportunity.update({
+      where: { id: item.id },
+      data: {
+        updatedStatus: null, updatedCloseDate: null, repComment: null, lossReason: null,
+        submittedAt: now, skippedAt: now, skipReviewedAt: null, skipReviewedBy: null,
+        syncStatus: "CONTACT_SKIPPED", syncError: null,
+      },
+    });
+    await tx.checkInRecipient.updateMany({ where: { id: recipient.id, startedAt: null }, data: { startedAt: now } });
+    return "SAVED" as const;
+  });
+  if (saved !== "SAVED") return { ok: false, reason: saved };
+
+  await recordAudit({
+    type: AUDIT_EVENTS.RESPONSE_SKIPPED,
+    summary: `${item.customerName} — ${item.projectName ?? item.opportunityName}: skipped by ${resolved.session.contactName}; review whether it is theirs`,
+    actor: resolved.session.contactName,
+    actorKind: "EXTERNAL_CONTACT",
+    campaignId: resolved.session.campaignId,
+    contactId: resolved.session.contactId,
+    accountId: item.opportunity.accountId,
+    repId: item.opportunity.internalRepId,
+    opportunityId: item.opportunityId,
+  });
+  return { ok: true };
 }
 
 export type CompleteResult =

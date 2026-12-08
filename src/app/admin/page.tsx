@@ -17,6 +17,7 @@ import {
 } from "@/server/services/campaign-draft-service";
 import { requireAdminActor } from "@/server/auth/require-admin";
 import { listProblemsNeedingAttention } from "@/server/services/attention-service";
+import { listSkippedForReview } from "@/server/services/skip-review-service";
 import { listCampaigns } from "@/server/services/campaign-service";
 import { getLastCatalogRefresh } from "@/server/services/catalog-service";
 import {
@@ -54,7 +55,7 @@ export default async function AdminDashboardPage({
   // draft-creation audit entry names a person, not a generic "admin".
   const draft = await getOrCreateDraft(await requireAdminActor());
 
-  const [accounts, summary, owners, campaigns, signals, lastRefresh, problems] = await Promise.all([
+  const [accounts, summary, owners, campaigns, signals, lastRefresh, problems, skipped] = await Promise.all([
     listDraftAccounts(draft.id, filters),
     getDraftSummary(draft.id),
     listOwnersWithOpenOpportunities(),
@@ -62,7 +63,10 @@ export default async function AdminDashboardPage({
     listSignals(),
     getLastCatalogRefresh(),
     listProblemsNeedingAttention(),
+    listSkippedForReview(),
   ]);
+  // Skipped projects awaiting review, one entry per campaign.
+  const skippedByCampaign = [...new Map(skipped.map((s) => [s.campaignId, { campaignId: s.campaignId, campaignName: s.campaignName, count: skipped.filter((x) => x.campaignId === s.campaignId).length }])).values()];
 
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
   const shownOpportunities = accounts.reduce((sum, a) => sum + a.opportunities.length, 0);
@@ -157,6 +161,21 @@ export default async function AdminDashboardPage({
                   p.salesforce ? `${p.salesforce} Salesforce ${pluralize(p.salesforce, "update")} failed or unconfirmed` : null,
                   p.invitations ? `${p.invitations} ${pluralize(p.invitations, "invitation")} failed or unknown` : null,
                 ].filter(Boolean).join(" · ")}
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {skippedByCampaign.length > 0 ? (
+        <section aria-label="Skipped projects to review" className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+          <span aria-hidden className="mt-0.5 flex size-5 flex-none items-center justify-center rounded-full bg-amber-500 text-[11px] font-bold text-white">?</span>
+          <div>
+            <h2 className="inline font-semibold">{skipped.length} skipped {pluralize(skipped.length, "project")} to review. </h2>
+            {skippedByCampaign.map((c, index) => (
+              <span key={c.campaignId}>
+                {index > 0 ? "; " : ""}
+                <Link href={`/admin/campaigns/${c.campaignId}`} className="font-semibold underline">{c.campaignName}</Link>: {c.count} skipped by the contact
               </span>
             ))}
           </div>

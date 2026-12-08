@@ -4,6 +4,7 @@ import {
   approveLegacyRoutingAction,
   approveWritebackAction,
   excludeShortfallAction,
+  markSkipReviewedAction,
   reconcileInvitationAction,
   reconcileUncertainAction,
   resendFailedAction,
@@ -26,6 +27,7 @@ import { isClosedStage, stageLabel } from "@/lib/stages";
 import { getCampaignSummary, getLegacyRoutingPreview, legacyShownRoutes, listResponses, SHORTFALL_REASONS } from "@/server/services/campaign-service";
 import { isReconcilableWrite, listAppliedAttestations } from "@/server/services/reconcile-service";
 import { closedLostBlockReason } from "@/server/services/sync-service";
+import { listSkippedForReview } from "@/server/services/skip-review-service";
 import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -43,11 +45,12 @@ function AttestedNote({ event }: { event?: { actor: string; createdAt: Date } })
 
 export default async function CampaignDetailPage({ params }: PageProps<"/admin/campaigns/[id]">) {
   const { id } = await params;
-  const [summary, responses, attestations, legacyRouting] = await Promise.all([
+  const [summary, responses, attestations, legacyRouting, skippedForReview] = await Promise.all([
     getCampaignSummary(id),
     listResponses(id),
     listAppliedAttestations(id),
     getLegacyRoutingPreview(id),
+    listSkippedForReview(id),
   ]);
   if (!summary) notFound();
 
@@ -114,6 +117,28 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
           ) : null}
         </div>
       </div>
+
+      {skippedForReview.length > 0 ? (
+        <Card className="space-y-3 border-amber-200 bg-amber-50/60 p-5 text-[14px] text-body">
+          <p role="status" className="font-semibold text-amber-900">
+            {skippedForReview.length === 1 ? "1 project was" : `${skippedForReview.length} projects were`} skipped by the contact. Check whether each one is theirs, fix the contact in Salesforce if not, then mark it reviewed. Nothing was written to Salesforce.
+          </p>
+          <ul className="divide-y divide-amber-200">
+            {skippedForReview.map((skip) => (
+              <li key={skip.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0">
+                  <div className="font-semibold text-ink">{skip.projectName}</div>
+                  <div className="text-[13px] text-muted">
+                    {skip.customerName} · skipped by {skip.contactName} at {skip.accountName} · IDS rep {skip.internalRepName} · {formatDateTime(skip.skippedAt)}
+                  </div>
+                  <a href={skip.salesforceUrl} target="_blank" rel="noreferrer" className="text-[13px] font-medium text-brand hover:underline">Open in Salesforce ↗</a>
+                </div>
+                <ActionButton action={markSkipReviewedAction.bind(null, summary.id, skip.id)} pendingLabel="Saving…" size="sm">Mark reviewed</ActionButton>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {summary.unreachedCount > 0 ? (
         <Card className="space-y-3 border-amber-200 bg-amber-50/60 p-5 text-[14px] text-body">
@@ -311,10 +336,17 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
                       {response.projectName ?? response.opportunityName}
                     </div>
                     <div className="mt-1.5">
-                      <StageChange
-                        from={stageLabel(response.previousStatus)}
-                        to={stageLabel(response.updatedStatus)}
-                      />
+                      {response.skippedAt ? (
+                        <span className="text-[13px] font-medium text-warning">
+                          Skipped: the contact may not know this project.{" "}
+                          {response.skipReviewedAt ? `Reviewed by ${response.skipReviewedBy} ${formatDateTime(response.skipReviewedAt)}.` : "Needs review."}
+                        </span>
+                      ) : (
+                        <StageChange
+                          from={stageLabel(response.previousStatus)}
+                          to={stageLabel(response.updatedStatus)}
+                        />
+                      )}
                     </div>
                     <div className="mt-1.5 text-[12px] text-muted">
                       Updated by{" "}
@@ -336,7 +368,7 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
                   </div>
                 </div>
 
-                <p className="mt-2 text-sm text-muted">Close date: {response.previousCloseDate ? formatDate(response.previousCloseDate) : "Not set"} → {response.updatedCloseDate ? formatDate(response.updatedCloseDate) : "Unchanged"}</p>
+                {response.skippedAt ? null : <p className="mt-2 text-sm text-muted">Close date: {response.previousCloseDate ? formatDate(response.previousCloseDate) : "Not set"} → {response.updatedCloseDate ? formatDate(response.updatedCloseDate) : "Unchanged"}</p>}
                 {response.recipient.completedAt && ["PENDING", "FAILED", "WITHHELD"].includes(response.syncStatus) && env.salesforce.writeEnabled
                   && (!isClosedStage(response.updatedStatus) || closedLostBlockReason(response.lossReason) === null) ? (
                   <div className="mt-3"><ActionButton

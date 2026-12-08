@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { saveResponse } from "@/server/services/response-service";
+import { saveResponse, skipResponse } from "@/server/services/response-service";
 import {
   countUnresolved,
   maybeSweep,
@@ -29,7 +29,17 @@ export async function POST(
     closeDate?: string | null;
     lossReason?: string | null;
     flowVersion?: number;
+    skip?: boolean;
   } | null;
+
+  // "Skip project": no answer, only the item id (Josh, 2026-12-08).
+  if (body?.skip === true) {
+    if (typeof body.itemId !== "string") return NextResponse.json({ error: "itemId is required." }, { status: 400 });
+    const skipped = await skipResponse({ token, itemId: body.itemId });
+    if (skipped.ok) return NextResponse.json({ ok: true, revised: false });
+    if (skipped.reason === "NOT_FOUND") await countUnresolved(request.headers);
+    return NextResponse.json({ ok: false, reason: skipped.reason }, { status: skipped.reason === "NOT_FOUND" ? 404 : 409 });
+  }
 
   if (!body || typeof body.itemId !== "string" || typeof body.stage !== "string" ||
       (body.comment != null && typeof body.comment !== "string") ||

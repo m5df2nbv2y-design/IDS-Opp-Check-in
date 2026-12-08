@@ -23,6 +23,7 @@ import { sendDemoTestEmail, type TestEmailResult } from "@/server/services/test-
 import { requireAdminActor } from "@/server/auth/require-admin";
 import { AgencyPrincipalError, setAgencyPrincipal, type Principal } from "@/server/services/agency-principal-service";
 import { saveCampaignEmail } from "@/server/services/campaign-email-service";
+import { markSkipReviewed } from "@/server/services/skip-review-service";
 import { DraftEmailConflictError, requireEmailRevision } from "@/lib/check-in-copy";
 import {
   reconcileUncertainWrite,
@@ -381,6 +382,15 @@ export async function renameDraftAction(campaignId: string, name: string): Promi
   }
   revalidatePath("/admin/campaigns/review");
   revalidatePath("/admin");
+}
+
+/** Clears the review flag on a project the contact skipped (Josh, 2026-12-08). */
+export async function markSkipReviewedAction(campaignId: string, itemId: string): Promise<void | ActionRefusal> {
+  const actor = await requireAdminActor();
+  const marked = await markSkipReviewed({ itemId, actor });
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  revalidatePath("/admin");
+  if (!marked) return { error: "Already reviewed, or the contact answered it since. Reload the page." };
 }
 
 export async function refreshCatalogAction(): Promise<void | ActionRefusal> {
