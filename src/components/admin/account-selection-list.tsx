@@ -5,6 +5,7 @@ import { setSelectionAction } from "@/app/admin/actions";
 import { AccountTypeBadge, StageBadge } from "@/components/ui/primitives";
 import { accountTypeLabel } from "@/lib/account-types";
 import { formatAmount, formatCompactAmount, formatDay, formatShortDate, pluralize } from "@/lib/format";
+import { selectAllState } from "@/lib/select-all";
 import type { DraftAccountGroup, DraftOpportunityRow } from "@/server/services/campaign-draft-service";
 
 /**
@@ -21,6 +22,7 @@ const COLUMNS = "lg:grid lg:grid-cols-[20px_minmax(0,2.4fr)_112px_112px_104px_mi
 export function AccountSelectionList({ accounts }: { accounts: DraftAccountGroup[] }) {
   return (
     <div className="divide-y divide-line">
+      <SelectAll accounts={accounts} />
       <div aria-hidden className={`hidden px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted ${COLUMNS}`}>
         <span />
         <span>Organization / opportunity</span>
@@ -34,6 +36,39 @@ export function AccountSelectionList({ accounts }: { accounts: DraftAccountGroup
         <AccountGroup key={account.accountId} account={account} />
       ))}
     </div>
+  );
+}
+
+function SelectAll({ accounts }: { accounts: DraftAccountGroup[] }) {
+  const [pending, startTransition] = useTransition();
+  const checkboxRef = useRef<HTMLInputElement>(null);
+  const { ids, checkbox } = selectAllState(accounts);
+
+  useEffect(() => {
+    if (checkboxRef.current) checkboxRef.current.indeterminate = checkbox === "indeterminate";
+  }, [checkbox]);
+
+  function toggle(checked: boolean) {
+    startTransition(async () => {
+      await setSelectionAction(ids, checked);
+    });
+  }
+
+  return (
+    <label className="flex items-center gap-3 px-5 py-2.5 text-[13px] text-body">
+      <input
+        ref={checkboxRef}
+        type="checkbox"
+        checked={checkbox === "checked"}
+        disabled={pending || ids.length === 0}
+        onChange={(event) => toggle(event.target.checked)}
+        className="size-4 shrink-0 accent-[var(--color-brand)] disabled:opacity-40"
+      />
+      <span className="font-semibold text-ink">Select all</span>
+      <span className="text-muted">
+        {pending ? "Saving…" : `${ids.length} sendable ${pluralize(ids.length, "opportunity", "opportunities")} shown`}
+      </span>
+    </label>
   );
 }
 
