@@ -118,6 +118,122 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </div>
       </div>
 
+      <section className="space-y-3">
+        <h2 className="text-[15px] font-semibold text-ink">
+          Submitted updates <span className="font-normal text-muted">({responses.length})</span>
+        </h2>
+
+        {responses.length === 0 ? (
+          <EmptyState
+            title="No responses yet"
+            body="Updates appear here the moment a contact answers, before they finish their check-in."
+          />
+        ) : (
+          <Card className="divide-y divide-line">
+            {responses.map((response) => (
+              <div key={response.id} className="px-5 py-4 hover:bg-canvas/40">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink">{response.customerName}</div>
+                    <div className="text-[14px] text-body">
+                      {response.projectName ?? response.opportunityName}
+                    </div>
+                    <div className="mt-1.5">
+                      {response.skippedAt ? (
+                        <span className="text-[13px] font-medium text-warning">
+                          Skipped: the contact may not know this project.{" "}
+                          {response.skipReviewedAt ? `Reviewed by ${response.skipReviewedBy} ${formatDateTime(response.skipReviewedAt)}.` : "Needs review."}
+                        </span>
+                      ) : (
+                        <StageChange
+                          from={stageLabel(response.previousStatus)}
+                          to={stageLabel(response.updatedStatus)}
+                        />
+                      )}
+                    </div>
+                    <div className="mt-1.5 text-[12px] text-muted">
+                      Updated by{" "}
+                      <span className="font-medium text-body">
+                        {response.recipient.contact.name}
+                      </span>{" "}
+                      at {response.recipient.contact.account.name} · internal IDS rep{" "}
+                      <span className="font-medium text-body">{response.internalRepName}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5">
+                    <SyncStatusBadge status={response.syncStatus} />
+                    <div className="text-[12px] text-muted">
+                      {formatDateTime(response.submittedAt)}
+                    </div>
+                    <div className="text-[12px] tabular-nums text-muted">
+                      {formatAmount(response.amount)}
+                    </div>
+                  </div>
+                </div>
+
+                {response.skippedAt ? null : <p className="mt-2 text-sm text-muted">Close date: {response.previousCloseDate ? formatDate(response.previousCloseDate) : "Not set"} → {response.updatedCloseDate ? formatDate(response.updatedCloseDate) : "Unchanged"}</p>}
+                {response.recipient.completedAt && ["PENDING", "FAILED", "WITHHELD"].includes(response.syncStatus) && env.salesforce.writeEnabled
+                  && (!isClosedStage(response.updatedStatus) || closedLostBlockReason(response.lossReason) === null) ? (
+                  <div className="mt-3"><ActionButton
+                    action={approveWritebackAction.bind(null, summary.id, response.id, response.updatedAt.toISOString())}
+                    confirm={isClosedStage(response.updatedStatus)
+                      ? `Approve this response and mark the opportunity Closed Lost in Salesforce, with loss reason "${response.lossReason}"?`
+                      : `Approve this response and write its stage and close date to Salesforce?`}
+                    pendingLabel="Applying…"
+                  >Approve Salesforce update</ActionButton></div>
+                ) : null}
+                {isReconcilableWrite(response) ? (
+                  <div className="mt-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3">
+                    <p className="text-[13px] font-semibold text-warning">
+                      This write may or may not have reached Salesforce.
+                    </p>
+                    <p className="mt-1 text-[13px] text-body">
+                      The request left us but Salesforce never confirmed it, so we will not
+                      guess and we will not retry on our own. Open the record, check the
+                      stage and close date, then tell us what you found.
+                    </p>
+                    <ReconcileControls
+                      action={reconcileUncertainAction.bind(
+                        null,
+                        summary.id,
+                        response.id,
+                        response.updatedAt.toISOString(),
+                      )}
+                    />
+                  </div>
+                ) : null}
+                <AttestedNote event={response.syncStatus === "SYNCED" ? attestedByHand.get(attestationKey(response.recipient.contactId, response.opportunityId)) : undefined} />
+                {isClosedStage(response.updatedStatus) ? (
+                  <p className="mt-2 text-sm text-muted">
+                    {closedLostBlockReason(response.lossReason) ?? `Loss reason: ${response.lossReason}`}
+                  </p>
+                ) : null}
+                {response.repComment ? (
+                  <p className="mt-3 rounded-xl bg-canvas px-4 py-2.5 text-[14px] text-body">
+                    “{response.repComment}”
+                  </p>
+                ) : null}
+
+                {response.syncError ? (
+                  <p className="mt-3 rounded-xl bg-danger-soft px-4 py-2.5 text-[13px] text-danger">
+                    {response.syncError}
+                  </p>
+                ) : null}
+
+                <a
+                  href={response.salesforceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2.5 inline-block text-[13px] font-medium text-brand hover:underline"
+                >
+                  Open in Salesforce ↗
+                </a>
+              </div>
+            ))}
+          </Card>
+        )}
+      </section>
+
       {skippedForReview.length > 0 ? (
         <Card className="space-y-3 border-amber-200 bg-amber-50/60 p-5 text-[14px] text-body">
           <p role="status" className="font-semibold text-amber-900">
@@ -313,122 +429,6 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
             demoAddress={demoAddress}
           />
         ) : null}
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-[15px] font-semibold text-ink">
-          Submitted updates <span className="font-normal text-muted">({responses.length})</span>
-        </h2>
-
-        {responses.length === 0 ? (
-          <EmptyState
-            title="No responses yet"
-            body="Updates appear here the moment a contact answers, before they finish their check-in."
-          />
-        ) : (
-          <Card className="divide-y divide-line">
-            {responses.map((response) => (
-              <div key={response.id} className="px-5 py-4 hover:bg-canvas/40">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-semibold text-ink">{response.customerName}</div>
-                    <div className="text-[14px] text-body">
-                      {response.projectName ?? response.opportunityName}
-                    </div>
-                    <div className="mt-1.5">
-                      {response.skippedAt ? (
-                        <span className="text-[13px] font-medium text-warning">
-                          Skipped: the contact may not know this project.{" "}
-                          {response.skipReviewedAt ? `Reviewed by ${response.skipReviewedBy} ${formatDateTime(response.skipReviewedAt)}.` : "Needs review."}
-                        </span>
-                      ) : (
-                        <StageChange
-                          from={stageLabel(response.previousStatus)}
-                          to={stageLabel(response.updatedStatus)}
-                        />
-                      )}
-                    </div>
-                    <div className="mt-1.5 text-[12px] text-muted">
-                      Updated by{" "}
-                      <span className="font-medium text-body">
-                        {response.recipient.contact.name}
-                      </span>{" "}
-                      at {response.recipient.contact.account.name} · internal IDS rep{" "}
-                      <span className="font-medium text-body">{response.internalRepName}</span>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    <SyncStatusBadge status={response.syncStatus} />
-                    <div className="text-[12px] text-muted">
-                      {formatDateTime(response.submittedAt)}
-                    </div>
-                    <div className="text-[12px] tabular-nums text-muted">
-                      {formatAmount(response.amount)}
-                    </div>
-                  </div>
-                </div>
-
-                {response.skippedAt ? null : <p className="mt-2 text-sm text-muted">Close date: {response.previousCloseDate ? formatDate(response.previousCloseDate) : "Not set"} → {response.updatedCloseDate ? formatDate(response.updatedCloseDate) : "Unchanged"}</p>}
-                {response.recipient.completedAt && ["PENDING", "FAILED", "WITHHELD"].includes(response.syncStatus) && env.salesforce.writeEnabled
-                  && (!isClosedStage(response.updatedStatus) || closedLostBlockReason(response.lossReason) === null) ? (
-                  <div className="mt-3"><ActionButton
-                    action={approveWritebackAction.bind(null, summary.id, response.id, response.updatedAt.toISOString())}
-                    confirm={isClosedStage(response.updatedStatus)
-                      ? `Approve this response and mark the opportunity Closed Lost in Salesforce, with loss reason "${response.lossReason}"?`
-                      : `Approve this response and write its stage and close date to Salesforce?`}
-                    pendingLabel="Applying…"
-                  >Approve Salesforce update</ActionButton></div>
-                ) : null}
-                {isReconcilableWrite(response) ? (
-                  <div className="mt-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3">
-                    <p className="text-[13px] font-semibold text-warning">
-                      This write may or may not have reached Salesforce.
-                    </p>
-                    <p className="mt-1 text-[13px] text-body">
-                      The request left us but Salesforce never confirmed it, so we will not
-                      guess and we will not retry on our own. Open the record, check the
-                      stage and close date, then tell us what you found.
-                    </p>
-                    <ReconcileControls
-                      action={reconcileUncertainAction.bind(
-                        null,
-                        summary.id,
-                        response.id,
-                        response.updatedAt.toISOString(),
-                      )}
-                    />
-                  </div>
-                ) : null}
-                <AttestedNote event={response.syncStatus === "SYNCED" ? attestedByHand.get(attestationKey(response.recipient.contactId, response.opportunityId)) : undefined} />
-                {isClosedStage(response.updatedStatus) ? (
-                  <p className="mt-2 text-sm text-muted">
-                    {closedLostBlockReason(response.lossReason) ?? `Loss reason: ${response.lossReason}`}
-                  </p>
-                ) : null}
-                {response.repComment ? (
-                  <p className="mt-3 rounded-xl bg-canvas px-4 py-2.5 text-[14px] text-body">
-                    “{response.repComment}”
-                  </p>
-                ) : null}
-
-                {response.syncError ? (
-                  <p className="mt-3 rounded-xl bg-danger-soft px-4 py-2.5 text-[13px] text-danger">
-                    {response.syncError}
-                  </p>
-                ) : null}
-
-                <a
-                  href={response.salesforceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2.5 inline-block text-[13px] font-medium text-brand hover:underline"
-                >
-                  Open in Salesforce ↗
-                </a>
-              </div>
-            ))}
-          </Card>
-        )}
       </section>
     </div>
   );
