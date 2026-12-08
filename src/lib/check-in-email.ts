@@ -28,9 +28,9 @@ const FOOTER_PATH = "/brand/email-footer.jpg";
  */
 const personalNote = (name: string) => [
   `Hi ${name},`,
-  "We are trying something new this year in the hopes that this will streamline our project check-ins. Below is a link to all the projects we have on file with you. If you wouldn't mind completing the form, this should only take about a minute.",
-  "Please feel free to call our office if you have any questions.",
-  "Thanks,\nJosh and Jason",
+  "We're trying something new this year to make our project check-ins quicker. The link below has every project we have on file with you, and it should only take a minute or two to go through. If a project isn't one of yours, just skip it and we'll sort it out on our end.",
+  "Give us a call at the office if you have any questions.",
+  "Thanks!\nJosh and Jason",
 ];
 
 /** Josh's Outlook signature, under the note (Josh, 2026-12-08). Plain lines, as Outlook shows it. */
