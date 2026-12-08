@@ -118,6 +118,50 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
         </div>
       </div>
 
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <StatTile
+          label="Opportunities"
+          value={summary.opportunityCount}
+          hint={formatCompactAmount(summary.totalValue)}
+        />
+        <StatTile label="Contacts" value={summary.recipientCount} />
+        <StatTile label="Organizations" value={summary.organizationCount} />
+        <StatTile
+          label="Completed"
+          value={summary.completedCount}
+          tone="success"
+          progress={summary.recipientCount > 0 ? summary.completedCount / summary.recipientCount : 0}
+          hint={`of ${summary.recipientCount} contacts`}
+        />
+        <StatTile
+          label="Sync errors"
+          value={summary.syncErrorCount}
+          tone={summary.syncErrorCount > 0 ? "danger" : "default"}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <StatTile label="Emails sent" value={summary.emailsSent} />
+        <StatTile
+          label="Opened"
+          value={summary.openedCount}
+          progress={summary.recipientCount > 0 ? summary.openedCount / summary.recipientCount : 0}
+        />
+        <StatTile label="Started" value={summary.startedCount} tone="warning" />
+        <StatTile
+          label="Send failures"
+          value={summary.emailsFailed}
+          tone={summary.emailsFailed > 0 ? "danger" : "default"}
+        />
+        {/* Not classified as failed: acceptance and delivery are unconfirmed, so it is neither reported as sent nor replaced automatically. */}
+        <StatTile
+          label="Send outcome unknown"
+          value={summary.emailsUncertain}
+          tone={summary.emailsUncertain > 0 ? "warning" : "default"}
+          hint={summary.emailsUncertain > 0 ? "Investigate in the sent mailbox or provider before sending a replacement." : undefined}
+        />
+      </div>
+
       <section className="space-y-3">
         <h2 className="text-[15px] font-semibold text-ink">
           Submitted updates <span className="font-normal text-muted">({responses.length})</span>
@@ -354,50 +398,6 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
           </p>
         </Card>
       ) : null}
-
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-        <StatTile
-          label="Opportunities"
-          value={summary.opportunityCount}
-          hint={formatCompactAmount(summary.totalValue)}
-        />
-        <StatTile label="Contacts" value={summary.recipientCount} />
-        <StatTile label="Organizations" value={summary.organizationCount} />
-        <StatTile
-          label="Completed"
-          value={summary.completedCount}
-          tone="success"
-          progress={summary.recipientCount > 0 ? summary.completedCount / summary.recipientCount : 0}
-          hint={`of ${summary.recipientCount} contacts`}
-        />
-        <StatTile
-          label="Sync errors"
-          value={summary.syncErrorCount}
-          tone={summary.syncErrorCount > 0 ? "danger" : "default"}
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-        <StatTile label="Emails sent" value={summary.emailsSent} />
-        <StatTile
-          label="Opened"
-          value={summary.openedCount}
-          progress={summary.recipientCount > 0 ? summary.openedCount / summary.recipientCount : 0}
-        />
-        <StatTile label="Started" value={summary.startedCount} tone="warning" />
-        <StatTile
-          label="Send failures"
-          value={summary.emailsFailed}
-          tone={summary.emailsFailed > 0 ? "danger" : "default"}
-        />
-        {/* Not classified as failed: acceptance and delivery are unconfirmed, so it is neither reported as sent nor replaced automatically. */}
-        <StatTile
-          label="Send outcome unknown"
-          value={summary.emailsUncertain}
-          tone={summary.emailsUncertain > 0 ? "warning" : "default"}
-          hint={summary.emailsUncertain > 0 ? "Investigate in the sent mailbox or provider before sending a replacement." : undefined}
-        />
-      </div>
 
       <section className="space-y-3">
         <h2 className="text-[15px] font-semibold text-ink">Recipients</h2>
