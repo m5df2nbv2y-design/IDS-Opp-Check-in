@@ -75,14 +75,16 @@ describe("preview images", () => {
 describe("personal note above the card (Josh, 2026-12-08)", () => {
   it("opens the invitation like a typed email, in Aptos 12pt, before the branded card", () => {
     const { html } = buildInviteEmail(input);
-    const note = html.indexOf("We are trying something new this year");
+    const note = html.indexOf("We're trying something new this year");
     expect(note).toBeGreaterThan(-1);
     expect(note).toBeLessThan(html.indexOf('class="card"'));
     expect(html.indexOf("mso-hide:all")).toBeLessThan(note); // the hidden preheader still comes first
     expect(html).toContain("font-family:Aptos,");
     expect(html).toContain("font-size:12pt;");
     expect(html).toContain(">Hi Pat,</p>");
-    expect(html).toContain("Thanks,<br>Josh and Jason");
+    expect(html).toContain("Thanks!<br>Josh and Jason");
+    expect(html).toContain("If a project isn't one of yours, just skip it and we'll sort it out on our end.");
+    expect(html).toContain("Give us a call at the office if you have any questions.");
   });
 
   it("escapes the contact's name", () => {
@@ -92,19 +94,19 @@ describe("personal note above the card (Josh, 2026-12-08)", () => {
 
   it("starts the plain-text version with the same note", () => {
     const { text } = buildInviteEmail(input);
-    expect(text.startsWith("Hi Pat,\n\nWe are trying something new this year")).toBe(true);
-    expect(text).toContain("Thanks,\nJosh and Jason");
+    expect(text.startsWith("Hi Pat,\n\nWe're trying something new this year")).toBe(true);
+    expect(text).toContain("Thanks!\nJosh and Jason");
   });
 
   it("is not added to reminders", () => {
-    expect(buildReminderEmail(input).html).not.toContain("We are trying something new this year");
+    expect(buildReminderEmail(input).html).not.toContain("We're trying something new this year");
   });
 });
 
 describe("Josh's signature under the personal note (Josh, 2026-12-08)", () => {
   it("sits after the sign-off and before the branded card", () => {
     const { html } = buildInviteEmail(input);
-    const signOff = html.indexOf("Thanks,<br>Josh and Jason");
+    const signOff = html.indexOf("Thanks!<br>Josh and Jason");
     const signature = html.indexOf("Project Manager");
     expect(signOff).toBeGreaterThan(-1);
     expect(signature).toBeGreaterThan(signOff);
