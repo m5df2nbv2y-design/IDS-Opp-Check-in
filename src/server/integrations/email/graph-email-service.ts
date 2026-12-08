@@ -115,6 +115,7 @@ export class GraphEmailService implements EmailService {
         body: { contentType: "HTML", content: html },
         ...(attachments.length ? { attachments } : {}),
         toRecipients: [{ emailAddress: { address: message.to.email, name: message.to.name } }],
+        ...(message.cc ? { ccRecipients: [{ emailAddress: { address: message.cc.email, name: message.cc.name } }] } : {}),
         ...(env.emailReplyTo
           ? { replyTo: [{ emailAddress: { address: env.emailReplyTo } }] }
           : {}),

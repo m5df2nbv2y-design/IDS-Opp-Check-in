@@ -106,6 +106,7 @@ export default async function OutboxPage({ searchParams }: PageProps<"/admin/out
                     <td className="px-5 py-2.5">
                       <Link href={`/admin/outbox/${email.id}`} className="font-medium text-ink hover:text-brand hover:underline">{email.toName}</Link>
                       <div className="text-[12px] text-muted">{email.toEmail}</div>
+                      {email.ccEmail ? <div className="text-[12px] text-muted">cc {email.ccEmail}</div> : null}
                     </td>
                     <td className="max-w-[22rem] truncate py-2.5 pr-4 text-body" title={email.subject}>{email.subject}</td>
                     <td className="py-2.5 pr-4">

@@ -16,6 +16,7 @@ import { readEmailCopy } from "@/lib/check-in-copy";
 import { ReviewedEmailPreview } from "@/components/admin/reviewed-email-preview";
 import { EmailComposer } from "@/components/admin/email-composer";
 import { AgencyRecipientsPanel } from "@/components/admin/agency-recipients";
+import { CampaignName } from "@/components/admin/campaign-name";
 import { listAgencyRecipients } from "@/server/services/agency-principal-service";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export default async function ReviewPage() {
           ← Back to selection
         </ButtonLink>
         <h1 className="text-[24px] font-semibold tracking-tight text-ink">Review &amp; confirm</h1>
-        <p className="mt-1 text-[14px] text-muted">{summary.campaignName}</p>
+        <CampaignName campaignId={draft.id} name={summary.campaignName} />
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

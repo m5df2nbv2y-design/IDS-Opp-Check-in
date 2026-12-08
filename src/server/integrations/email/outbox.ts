@@ -74,6 +74,8 @@ export async function recordOutboundEmail({ message, info, status, error, reques
       kind: message.kind,
       toEmail: message.to.email,
       toName: message.to.name,
+      ccEmail: message.cc?.email ?? null,
+      ccName: message.cc?.name ?? null,
       subject: clean(message.subject) ?? "",
       html: clean(message.html) ?? "",
       text: clean(message.text) ?? "",

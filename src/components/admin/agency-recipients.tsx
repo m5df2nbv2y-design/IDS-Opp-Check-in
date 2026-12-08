@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { setAgencyPrincipalAction } from "@/app/admin/actions";
-import type { AgencyRecipients } from "@/server/services/agency-principal-service";
+import type { AgencyRecipients, Principal } from "@/server/services/agency-principal-service";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/primitives";
 
@@ -19,7 +19,7 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState<{ accountId: string; message: string } | null>(null);
 
-  const save = (accountId: string, principal: { name: string; email: string } | null) => {
+  const save = (accountId: string, principal: Principal | null) => {
     setError(null);
     setSaving(accountId);
     startTransition(async () => {
@@ -35,7 +35,7 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
       <div>
         <h2 className="text-[15px] font-semibold text-ink">Who receives the invitations</h2>
         <p className="mt-1 text-[14px] text-body">
-          Each opportunity goes to its Salesforce primary contact. If an agency doesn&apos;t want its contacts emailed one by one, enter one principal and all of its opportunities go to that person as a single invitation. The choice stays with the agency for future campaigns until you switch it back.
+          Each opportunity goes to its Salesforce primary contact. If an agency doesn&apos;t want its contacts emailed one by one, enter one principal and all of its opportunities go to that person as a single invitation. You can copy one more person on it; the principal still gives the answers. The choice stays with the agency for future campaigns until you switch it back.
         </p>
       </div>
       {agencies.length === 0 ? (
@@ -50,6 +50,7 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
                   {agency.principal ? (
                     <span className="text-body">
                       All invitations go to <span className="font-semibold text-ink">{agency.principal.name}</span> — {agency.principal.email}
+                      {agency.principal.cc ? <>, copying <span className="font-semibold text-ink">{agency.principal.cc.name}</span> — {agency.principal.cc.email}</> : null}
                     </span>
                   ) : (
                     <span className="text-muted">Each primary contact (default)</span>
@@ -72,7 +73,13 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
                   onSubmit={(event) => {
                     event.preventDefault();
                     const form = new FormData(event.currentTarget);
-                    save(agency.accountId, { name: String(form.get("name") ?? ""), email: String(form.get("email") ?? "") });
+                    const ccName = String(form.get("ccName") ?? "").trim();
+                    const ccEmail = String(form.get("ccEmail") ?? "").trim();
+                    save(agency.accountId, {
+                      name: String(form.get("name") ?? ""),
+                      email: String(form.get("email") ?? ""),
+                      cc: ccName || ccEmail ? { name: ccName, email: ccEmail } : null,
+                    });
                   }}
                 >
                   <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Principal&apos;s name
@@ -80,6 +87,12 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Email
                     <input name="email" type="email" required maxLength={254} autoComplete="off" defaultValue={agency.principal?.email ?? ""} className={`${fieldClass} sm:min-w-[18rem]`} />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Copy (optional) name
+                    <input name="ccName" maxLength={100} autoComplete="off" defaultValue={agency.principal?.cc?.name ?? ""} className={fieldClass} />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-muted">Copy email
+                    <input name="ccEmail" type="email" maxLength={254} autoComplete="off" defaultValue={agency.principal?.cc?.email ?? ""} className={`${fieldClass} sm:min-w-[18rem]`} />
                   </label>
                   <Button type="submit" disabled={pending}>{saving === agency.accountId ? "Saving and refreshing…" : "Save principal"}</Button>
                   <button type="button" disabled={pending} onClick={() => { setEditing(null); setError(null); }} className="h-10 px-2 text-[13px] font-medium text-muted hover:text-ink">Cancel</button>

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import type { EmailRecipient } from "@/lib/email-message";
 import { AUDIT_EVENTS, recordAudit } from "./audit-service";
 
 /**
@@ -17,7 +18,8 @@ import { AUDIT_EVENTS, recordAudit } from "./audit-service";
 
 export class AgencyPrincipalError extends Error {}
 
-export type Principal = { name: string; email: string };
+/** cc: an optional second person copied on the principal's emails (Josh, 2026-12-08, Kompan). */
+export type Principal = { name: string; email: string; cc?: EmailRecipient | null };
 
 /** Local-only contacts carry this externalId prefix; Salesforce ids never do. */
 export const MANUAL_PRINCIPAL_PREFIX = "manual-principal:";
@@ -35,6 +37,15 @@ export async function setAgencyPrincipal(input: { accountId: string; principal: 
     if (name.length > 100) throw new AgencyPrincipalError("That name is too long.");
     if (!EMAIL.test(email) || email.length > 254) throw new AgencyPrincipalError("Enter a valid email address.");
   }
+  const ccName = input.principal?.cc?.name.trim() ?? "";
+  const ccEmail = input.principal?.cc?.email.trim().toLowerCase() ?? "";
+  if (input.principal?.cc) {
+    if (!ccName) throw new AgencyPrincipalError("Enter the name of the person to copy.");
+    if (ccName.length > 100) throw new AgencyPrincipalError("That name is too long.");
+    if (!EMAIL.test(ccEmail) || ccEmail.length > 254) throw new AgencyPrincipalError("Enter a valid email address for the person to copy.");
+    if (ccEmail === email) throw new AgencyPrincipalError("The person to copy is already the principal.");
+  }
+  const cc = input.principal?.cc ? { name: ccName, email: ccEmail } : null;
 
   await prisma.$transaction(async (tx) => {
     let contactId: string | null = null;
@@ -46,12 +57,12 @@ export async function setAgencyPrincipal(input: { accountId: string; principal: 
       });
       contactId = contact.id;
     }
-    await tx.account.update({ where: { id: account.id }, data: { principalContactId: contactId } });
+    await tx.account.update({ where: { id: account.id }, data: { principalContactId: contactId, principalCcName: cc?.name ?? null, principalCcEmail: cc?.email ?? null } });
     await recordAudit({
       type: AUDIT_EVENTS.AGENCY_PRINCIPAL_SET,
-      summary: input.principal ? `${account.name}: all invitations go to ${name} <${email}>` : `${account.name}: invitations go to each primary contact`,
+      summary: input.principal ? `${account.name}: all invitations go to ${name} <${email}>${cc ? `, copying ${cc.name} <${cc.email}>` : ""}` : `${account.name}: invitations go to each primary contact`,
       actor: input.actor, actorKind: "ADMIN", accountId: account.id, contactId: contactId ?? undefined,
-      detail: JSON.stringify({ version: 1, contactId }),
+      detail: JSON.stringify({ version: 1, contactId, cc }),
     }, tx);
   });
 }
@@ -65,5 +76,18 @@ export async function listAgencyRecipients(campaignId: string): Promise<AgencyRe
     orderBy: { name: "asc" },
     include: { principalContact: { select: { name: true, email: true } } },
   });
-  return accounts.map((account) => ({ accountId: account.id, name: account.name, principal: account.principalContact }));
+  return accounts.map((account) => ({
+    accountId: account.id,
+    name: account.name,
+    principal: account.principalContact && { ...account.principalContact, cc: ccOf(account) },
+  }));
+}
+
+function ccOf(account: { principalCcName: string | null; principalCcEmail: string | null }): EmailRecipient | null {
+  return account.principalCcEmail ? { name: account.principalCcName ?? "", email: account.principalCcEmail } : null;
+}
+
+/** The CC for an email to this contact: only when the contact is still its agency's principal. */
+export function principalCc(contact: { id: string; account: { principalContactId: string | null; principalCcName: string | null; principalCcEmail: string | null } }): EmailRecipient | undefined {
+  return contact.account.principalContactId === contact.id ? ccOf(contact.account) ?? undefined : undefined;
 }
