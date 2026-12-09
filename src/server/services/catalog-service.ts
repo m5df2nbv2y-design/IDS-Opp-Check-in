@@ -268,7 +268,8 @@ export async function refreshCatalogFromSalesforce(
 
   const result: CatalogRefreshResult = {
     reps: activeReps.length,
-    accounts: sfAccounts.length,
+    // Salesforce returns every account; only those with open work belong in "across N organizations".
+    accounts: await prisma.account.count({ where: { opportunities: { some: { isOpen: true } } } }),
     contacts: canonical.length,
     opportunities: seenExternalIds.length,
     resolved: resolution.resolvedCount,

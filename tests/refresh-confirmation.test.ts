@@ -58,6 +58,17 @@ describe("last Salesforce refresh", () => {
     expect(last!.summary).toMatch(/^Pulled \d+ open opportunities across \d+ organizations/);
   });
 
+  it("counts only organizations with open opportunities, not every account in Salesforce", async () => {
+    // Production pulls every account (984) but only 187 have open work (Josh, 2026-12-09).
+    await prisma.mockSalesforceAccount.create({ data: { externalId: "001NoOpenWork0001", name: "No Open Work Co", type: "Distributor" } });
+    await refreshCatalogFromSalesforce("josh@example.com");
+
+    const withOpen = await prisma.account.count({ where: { opportunities: { some: { isOpen: true } } } });
+    expect(await prisma.account.count()).toBeGreaterThan(withOpen);
+    const last = await getLastCatalogRefresh();
+    expect(last!.summary).toMatch(new RegExp(`across ${withOpen} organizations`));
+  });
+
   it("both refresh buttons show the line", () => {
     for (const page of ["src/app/admin/page.tsx", "src/app/admin/organizations/page.tsx"]) {
       const source = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
