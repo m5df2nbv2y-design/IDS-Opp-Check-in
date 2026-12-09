@@ -10,7 +10,7 @@ import {
   ValueTile,
 } from "@/components/ui/primitives";
 import { formatAmount, formatCompactAmount, formatDateTime, formatDuration, formatShortDate, pluralize } from "@/lib/format";
-import { stageLabel } from "@/lib/stages";
+import { stageLabel, stageListHref } from "@/lib/stages";
 import {
   getCampaignAnalytics,
   OUTCOMES,
@@ -249,7 +249,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
 
         <div className="grid gap-4 lg:grid-cols-5">
           <Panel className="lg:col-span-3" title="Open pipeline by stage" aside="Value · opportunities">
-            <BarList rows={evidence.pipelineByStage.map((row) => ({ label: stageLabel(row.stage), value: row.value, display: formatCompactAmount(row.value), hint: `${row.count}` }))} />
+            <BarList rows={evidence.pipelineByStage.map((row) => ({ href: stageListHref(row.stage), label: stageLabel(row.stage), value: row.value, display: formatCompactAmount(row.value), hint: `${row.count}` }))} />
           </Panel>
           <Panel className="lg:col-span-2" title="Observations by source">
             <BarList rows={evidence.bySource.map((row) => ({ label: row.source.replaceAll("_", " ").toLowerCase(), value: row.count, display: row.count.toLocaleString("en-US") }))} />
