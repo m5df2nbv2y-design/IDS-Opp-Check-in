@@ -1,7 +1,8 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { brand } from "@/lib/brand";
 import { formatReportAmount } from "@/lib/format";
 import type { PipelineReport } from "@/server/services/report-service";
+import { LOGO_BASE64 } from "@/server/integrations/email/inline-images";
 
 /**
  * The Executive Pipeline Brief.
@@ -12,10 +13,15 @@ import type { PipelineReport } from "@/server/services/report-service";
  * route runs inside the Next.js server bundle, where font-file loading is the
  * usual reason PDF generation breaks in production.
  *
- * Layout is deliberately plain — typography and tables, no graphics.
+ * Printed on IDS letterhead (Josh, 2026-12-08): the ID Sculpture logo and
+ * contact line at the top of every page, the IDS orange for rules and headings,
+ * and an orange band along the foot. The logo is the email logo, already held
+ * in code as base64 because Vercel does not ship public/ to server functions.
  */
 
 const PAGE = { width: 612, height: 792 };
+const LETTERHEAD = { top: 30, logoHeight: 52, ruleGap: 8, contentGap: 28 };
+const CONTACT_LINE = "idsculpture.com  ·  970.641.1747";
 const MARGIN = 54;
 const CONTENT_WIDTH = PAGE.width - MARGIN * 2;
 const BOTTOM_LIMIT = 72;
@@ -27,13 +33,14 @@ const hex = (value: string) =>
     parseInt(value.slice(5, 7), 16) / 255,
   );
 
-// Reuses the design tokens in src/lib/brand.ts so the report matches the UI.
+// The IDS customer palette in src/lib/brand.ts, the same one the email uses.
 const COLOR = {
-  ink: hex(brand.colors.ink),
-  body: hex(brand.colors.body),
-  muted: hex(brand.colors.muted),
-  line: hex(brand.colors.line),
-  primary: hex(brand.colors.primary),
+  ink: hex(brand.customer.ink),
+  body: hex(brand.customer.body),
+  muted: hex(brand.customer.muted),
+  line: hex(brand.customer.line),
+  primary: hex(brand.customer.button),
+  orange: hex(brand.customer.orange),
   canvas: hex(brand.colors.canvas),
 };
 
@@ -52,6 +59,7 @@ class Brief {
     private readonly doc: PDFDocument,
     private readonly regular: PDFFont,
     private readonly bold: PDFFont,
+    private readonly logo: PDFImage,
   ) {
     this.newPage();
   }
@@ -59,7 +67,38 @@ class Brief {
   private newPage() {
     this.page = this.doc.addPage([PAGE.width, PAGE.height]);
     this.pages.push(this.page);
-    this.y = PAGE.height - MARGIN;
+    this.y = this.letterhead();
+  }
+
+  /** Logo left, company and contact right, an orange rule under both. Returns where content starts. */
+  private letterhead(): number {
+    const { top, logoHeight, ruleGap, contentGap } = LETTERHEAD;
+    const logoBottom = PAGE.height - top - logoHeight;
+    this.page.drawImage(this.logo, {
+      x: MARGIN,
+      y: logoBottom,
+      width: (this.logo.width / this.logo.height) * logoHeight,
+      height: logoHeight,
+    });
+    const right = MARGIN + CONTENT_WIDTH;
+    const name = brand.customer.name;
+    this.page.drawText(name, {
+      x: right - this.bold.widthOfTextAtSize(name, 10),
+      y: logoBottom + 26,
+      size: 10,
+      font: this.bold,
+      color: COLOR.ink,
+    });
+    this.page.drawText(CONTACT_LINE, {
+      x: right - this.regular.widthOfTextAtSize(CONTACT_LINE, 8),
+      y: logoBottom + 13,
+      size: 8,
+      font: this.regular,
+      color: COLOR.muted,
+    });
+    const ruleY = logoBottom - ruleGap;
+    this.page.drawLine({ start: { x: MARGIN, y: ruleY }, end: { x: right, y: ruleY }, thickness: 1.5, color: COLOR.orange });
+    return ruleY - contentGap;
   }
 
   /** Starts a new page when the next block would cross the footer. */
@@ -93,13 +132,6 @@ class Brief {
   }
 
   titleBlock(report: PipelineReport) {
-    this.y -= 4;
-    this.text(brand.companyName.toUpperCase(), {
-      size: 9,
-      font: this.bold,
-      color: COLOR.primary,
-    });
-    this.y -= 22;
     this.text("Opportunity Check-In — Executive Pipeline Brief", {
       size: 18,
       font: this.bold,
@@ -111,7 +143,7 @@ class Brief {
       color: COLOR.muted,
     });
     this.y -= 10;
-    this.rule(COLOR.primary, 1.5);
+    this.rule(COLOR.line, 0.75);
     this.y -= 18;
   }
 
@@ -245,13 +277,14 @@ class Brief {
   /** Footers are stamped last, once the total page count is known. */
   finish(report: PipelineReport) {
     this.pages.forEach((page, index) => {
+      page.drawRectangle({ x: 0, y: 0, width: PAGE.width, height: 8, color: COLOR.orange });
       page.drawLine({
         start: { x: MARGIN, y: 54 },
         end: { x: MARGIN + CONTENT_WIDTH, y: 54 },
         thickness: 0.5,
         color: COLOR.line,
       });
-      page.drawText(`${brand.companyName} ${brand.productName} — Executive Pipeline Brief`, {
+      page.drawText(`${brand.customer.name} · Executive Pipeline Brief`, {
         x: MARGIN,
         y: 40,
         size: 7.5,
@@ -320,9 +353,15 @@ function wrap(value: string, font: PDFFont, size: number, maxWidth: number): str
 }
 
 function formatTimestamp(date: Date): string {
+  // The server runs on UTC; the brief is read in Colorado.
   return date.toLocaleString("en-US", {
-    dateStyle: "long",
-    timeStyle: "short",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/Denver",
+    timeZoneName: "short",
   });
 }
 
@@ -345,7 +384,8 @@ export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint
 
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const brief = new Brief(doc, regular, bold);
+  const logo = await doc.embedPng(Buffer.from(LOGO_BASE64, "base64"));
+  const brief = new Brief(doc, regular, bold, logo);
   const { summary } = report;
 
   brief.titleBlock(report);
