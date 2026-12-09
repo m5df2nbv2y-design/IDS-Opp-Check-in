@@ -1075,6 +1075,18 @@ export function resendBatchMessage(c: ResendBatchCounts): string | null {
 // Reporting
 // ---------------------------------------------------------------------------
 
+export type RecipientOpportunity = {
+  itemId: string;
+  opportunityName: string;
+  projectName: string | null;
+  amount: number;
+  previousStatus: string;
+  updatedStatus: string | null;
+  syncStatus: string;
+  submittedAt: Date | null;
+  salesforceUrl: string;
+};
+
 export type RecipientProgress = {
   recipientId: string;
   contactId: string;
@@ -1108,6 +1120,10 @@ export type RecipientProgress = {
   /** Closed out, campaign IN_PROGRESS or COMPLETE: an admin may restore the contact. */
   canRestore: boolean;
   deliveryNote?: string | null;
+  /** Invitation outcome unknown (`isUnknownInvitation`): the "Send outcome unknown" tile. */
+  inviteUnknown: boolean;
+  /** This contact's check-in items, in check-in order: what a campaign tile lists. */
+  opportunities: RecipientOpportunity[];
 };
 
 export type CampaignSummary = {
@@ -1452,6 +1468,43 @@ export async function approveLegacyRouting(
  */
 export const isUnknownInvitation = (recipient: { sendStatus: string }): boolean => recipient.sendStatus === "UNCERTAIN";
 
+const everyone = () => true;
+
+/**
+ * The campaign page's stat tiles. Each tile's count and the opportunity list it
+ * opens use the same filter, so the two cannot disagree. Counts are of contacts
+ * (except Opportunities and Organizations); the list shows those contacts' opportunities.
+ */
+export const CAMPAIGN_TILES = {
+  opportunities: { label: "Opportunities", includes: everyone },
+  contacts: { label: "Contacts", includes: everyone },
+  organizations: { label: "Organizations", includes: everyone },
+  completed: { label: "Completed", includes: (r: RecipientProgress) => r.status === "COMPLETE" },
+  syncErrors: { label: "Sync errors", includes: (r: RecipientProgress) => r.status === "SYNC_ERROR" },
+  emailsSent: { label: "Emails sent", includes: (r: RecipientProgress) => r.sentAt !== null },
+  opened: { label: "Opened", includes: (r: RecipientProgress) => r.openedAt !== null },
+  started: { label: "Started", includes: (r: RecipientProgress) => r.submittedCount > 0 },
+  sendFailures: { label: "Send failures", includes: (r: RecipientProgress) => r.status === "SEND_FAILED" },
+  sendUnknown: { label: "Send outcome unknown", includes: (r: RecipientProgress) => r.inviteUnknown },
+} satisfies Record<string, { label: string; includes: (r: RecipientProgress) => boolean }>;
+
+export type CampaignTileKey = keyof typeof CAMPAIGN_TILES;
+
+/** A `?show=` value from the URL, or null when it is not a tile. */
+export function campaignTileKey(value: string | string[] | undefined): CampaignTileKey | null {
+  return typeof value === "string" && Object.hasOwn(CAMPAIGN_TILES, value) ? (value as CampaignTileKey) : null;
+}
+
+/** The opportunities behind a tile, one row each, with the contact and organization they were sent to. */
+export function tileOpportunities(recipients: RecipientProgress[], key: CampaignTileKey) {
+  const chosen = recipients.filter(CAMPAIGN_TILES[key].includes);
+  if (key === "organizations") chosen.sort((a, b) => a.accountName.localeCompare(b.accountName) || a.contactName.localeCompare(b.contactName));
+  else if (key === "contacts") chosen.sort((a, b) => a.contactName.localeCompare(b.contactName));
+  return chosen.flatMap((r) =>
+    r.opportunities.map((o) => ({ ...o, contactName: r.contactName, accountName: r.accountName, recipientStatus: r.status })),
+  );
+}
+
 export async function getCampaignSummary(campaignId: string): Promise<CampaignSummary | null> {
   const campaign = await prisma.campaign.findUnique({
     where: { id: campaignId },
@@ -1519,6 +1572,20 @@ export async function getCampaignSummary(campaignId: string): Promise<CampaignSu
         deliveryNote: recipient.revokedAt
           ? ["Link revoked", closeOutReasons.get(recipient.id)].filter(Boolean).join(" — ")
           : [isRejectedReminder(recipient) ? REMINDER_REJECTED_NOTE : null, heldBack(recipient)].filter(Boolean).join(". ") || null,
+        inviteUnknown: isUnknownInvitation(recipient),
+        opportunities: [...recipient.items]
+          .sort((a, b) => a.position - b.position)
+          .map((item) => ({
+            itemId: item.id,
+            opportunityName: item.opportunityName,
+            projectName: item.projectName,
+            amount: item.amount,
+            previousStatus: item.previousStatus,
+            updatedStatus: item.updatedStatus,
+            syncStatus: item.syncStatus,
+            submittedAt: item.submittedAt,
+            salesforceUrl: item.salesforceUrl,
+          })),
       };
     })
     .sort((a, b) => a.contactName.localeCompare(b.contactName));
@@ -1554,16 +1621,16 @@ export async function getCampaignSummary(campaignId: string): Promise<CampaignSu
     opportunityCount: items.length,
     organizationCount: new Set(recipients.map((r) => r.accountName)).size,
     recipientCount: recipients.length,
-    emailsSent: recipients.filter((r) => r.sentAt !== null).length,
-    emailsFailed: recipients.filter((r) => r.status === "SEND_FAILED").length,
-    emailsUncertain: campaign.recipients.filter(isUnknownInvitation).length,
-    openedCount: recipients.filter((r) => r.openedAt !== null).length,
-    startedCount: recipients.filter((r) => r.submittedCount > 0).length,
-    completedCount: recipients.filter((r) => r.status === "COMPLETE").length,
+    emailsSent: recipients.filter(CAMPAIGN_TILES.emailsSent.includes).length,
+    emailsFailed: recipients.filter(CAMPAIGN_TILES.sendFailures.includes).length,
+    emailsUncertain: recipients.filter(CAMPAIGN_TILES.sendUnknown.includes).length,
+    openedCount: recipients.filter(CAMPAIGN_TILES.opened.includes).length,
+    startedCount: recipients.filter(CAMPAIGN_TILES.started.includes).length,
+    completedCount: recipients.filter(CAMPAIGN_TILES.completed.includes).length,
     pendingCount: recipients.filter((r) =>
       ["PENDING", "SENT", "OPENED", "IN_PROGRESS"].includes(r.status),
     ).length,
-    syncErrorCount: recipients.filter((r) => r.status === "SYNC_ERROR").length,
+    syncErrorCount: recipients.filter(CAMPAIGN_TILES.syncErrors.includes).length,
     totalValue: items.reduce((sum, item) => sum + item.amount, 0),
     unreachedCount,
     recoverableCount: shortfall.recoverable.length,

@@ -24,7 +24,17 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card, EmptyState, StageChange, StatTile, SyncStatusBadge } from "@/components/ui/primitives";
 import { formatAmount, formatCompactAmount, formatDate, formatDateTime, formatDay } from "@/lib/format";
 import { isClosedStage, stageLabel } from "@/lib/stages";
-import { getCampaignSummary, getLegacyRoutingPreview, legacyShownRoutes, listResponses, SHORTFALL_REASONS } from "@/server/services/campaign-service";
+import {
+  CAMPAIGN_TILES,
+  campaignTileKey,
+  getCampaignSummary,
+  getLegacyRoutingPreview,
+  legacyShownRoutes,
+  listResponses,
+  SHORTFALL_REASONS,
+  tileOpportunities,
+  type CampaignTileKey,
+} from "@/server/services/campaign-service";
 import { isReconcilableWrite, listAppliedAttestations } from "@/server/services/reconcile-service";
 import { closedLostBlockReason } from "@/server/services/sync-service";
 import { listSkippedForReview } from "@/server/services/skip-review-service";
@@ -43,8 +53,24 @@ function AttestedNote({ event }: { event?: { actor: string; createdAt: Date } })
   );
 }
 
-export default async function CampaignDetailPage({ params }: PageProps<"/admin/campaigns/[id]">) {
+/** A stat tile that opens (or, when open, closes) the list of opportunities behind it. */
+function TileLink({ campaignId, tile, show, children }: { campaignId: string; tile: CampaignTileKey; show: CampaignTileKey | null; children: React.ReactNode }) {
+  const active = show === tile;
+  return (
+    <Link
+      href={active ? `/admin/campaigns/${campaignId}` : `/admin/campaigns/${campaignId}?show=${tile}#tile-list`}
+      aria-current={active ? "true" : undefined}
+      className={`block rounded-card transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand ${active ? "ring-2 ring-brand" : ""}`}
+    >
+      {children}
+      <span className="sr-only">{active ? "Hide" : "Show"} the opportunities</span>
+    </Link>
+  );
+}
+
+export default async function CampaignDetailPage({ params, searchParams }: PageProps<"/admin/campaigns/[id]">) {
   const { id } = await params;
+  const show = campaignTileKey((await searchParams)?.show);
   const [summary, responses, attestations, legacyRouting, skippedForReview] = await Promise.all([
     getCampaignSummary(id),
     listResponses(id),
@@ -119,13 +145,20 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <TileLink campaignId={summary.id} tile="opportunities" show={show}>
         <StatTile
           label="Opportunities"
           value={summary.opportunityCount}
           hint={formatCompactAmount(summary.totalValue)}
         />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="contacts" show={show}>
         <StatTile label="Contacts" value={summary.recipientCount} />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="organizations" show={show}>
         <StatTile label="Organizations" value={summary.organizationCount} />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="completed" show={show}>
         <StatTile
           label="Completed"
           value={summary.completedCount}
@@ -133,34 +166,95 @@ export default async function CampaignDetailPage({ params }: PageProps<"/admin/c
           progress={summary.recipientCount > 0 ? summary.completedCount / summary.recipientCount : 0}
           hint={`of ${summary.recipientCount} contacts`}
         />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="syncErrors" show={show}>
         <StatTile
           label="Sync errors"
           value={summary.syncErrorCount}
           tone={summary.syncErrorCount > 0 ? "danger" : "default"}
         />
+        </TileLink>
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
+        <TileLink campaignId={summary.id} tile="emailsSent" show={show}>
         <StatTile label="Emails sent" value={summary.emailsSent} />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="opened" show={show}>
         <StatTile
           label="Opened"
           value={summary.openedCount}
           progress={summary.recipientCount > 0 ? summary.openedCount / summary.recipientCount : 0}
         />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="started" show={show}>
         <StatTile label="Started" value={summary.startedCount} tone="warning" />
+        </TileLink>
+        <TileLink campaignId={summary.id} tile="sendFailures" show={show}>
         <StatTile
           label="Send failures"
           value={summary.emailsFailed}
           tone={summary.emailsFailed > 0 ? "danger" : "default"}
         />
+        </TileLink>
         {/* Not classified as failed: acceptance and delivery are unconfirmed, so it is neither reported as sent nor replaced automatically. */}
+        <TileLink campaignId={summary.id} tile="sendUnknown" show={show}>
         <StatTile
           label="Send outcome unknown"
           value={summary.emailsUncertain}
           tone={summary.emailsUncertain > 0 ? "warning" : "default"}
           hint={summary.emailsUncertain > 0 ? "Investigate in the sent mailbox or provider before sending a replacement." : undefined}
         />
+        </TileLink>
       </div>
+
+      {show ? (() => {
+        const rows = tileOpportunities(summary.recipients, show);
+        const contactCount = summary.recipients.filter(CAMPAIGN_TILES[show].includes).length;
+        return (
+          <Card as="section" className="overflow-x-auto">
+            <div id="tile-list" className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+              <h2 className="text-[15px] font-semibold text-ink">
+                {CAMPAIGN_TILES[show].label}{" "}
+                <span className="font-normal text-muted">
+                  · {rows.length} {rows.length === 1 ? "opportunity" : "opportunities"}
+                  {show === "opportunities" ? null : ` from ${contactCount} ${contactCount === 1 ? "contact" : "contacts"}`}
+                </span>
+              </h2>
+              <Link href={`/admin/campaigns/${summary.id}`} className="text-[13px] font-semibold text-brand hover:underline">Close</Link>
+            </div>
+            {rows.length === 0 ? (
+              <p className="px-5 py-6 text-[13px] text-muted">No opportunities here.</p>
+            ) : (
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                    <th className="px-5 py-2.5 font-semibold">Opportunity</th>
+                    <th className="py-2.5 pr-4 font-semibold">Organization · contact</th>
+                    <th className="py-2.5 pr-4 font-semibold">Stage</th>
+                    <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
+                    <th className="py-2.5 pr-5 font-semibold">Response</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((row) => (
+                    <tr key={row.itemId}>
+                      <td className="px-5 py-2.5">
+                        <a href={row.salesforceUrl} target="_blank" rel="noreferrer" className="font-medium text-ink hover:text-brand hover:underline">{row.opportunityName}</a>
+                        {row.projectName && row.projectName !== row.opportunityName ? <div className="text-[12px] text-muted">{row.projectName}</div> : null}
+                      </td>
+                      <td className="py-2.5 pr-4 text-body">{row.accountName}<div className="text-[12px] text-muted">{row.contactName}</div></td>
+                      <td className="py-2.5 pr-4">{row.submittedAt && row.updatedStatus ? <StageChange from={stageLabel(row.previousStatus)} to={stageLabel(row.updatedStatus)} /> : <span className="text-[13px] text-body">{stageLabel(row.previousStatus)}</span>}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{formatAmount(row.amount)}</td>
+                      <td className="py-2.5 pr-5">{row.submittedAt ? <SyncStatusBadge status={row.syncStatus} /> : <span className="text-[12px] text-muted">Not answered</span>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+        );
+      })() : null}
 
       <section className="space-y-3">
         <h2 className="text-[15px] font-semibold text-ink">
