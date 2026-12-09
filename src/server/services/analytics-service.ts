@@ -101,6 +101,7 @@ export type CampaignAnalytics = {
   confirmedNoChangeValue: number;
   withheldCount: number;
   movements: MovementRow[];
+  completion: CompletionTimes;
 };
 
 type Tally = { count: number; value: number };
@@ -146,6 +147,63 @@ export type NotWrittenRow = {
 /** Answers with nothing to send to Salesforce. Every other unwritten status still needs a write or a decision. */
 const NOTHING_TO_WRITE = new Set(["SKIPPED", "CONTACT_SKIPPED"]);
 
+export type CompletionTimes = {
+  /** Contacts who pressed Finish. */
+  finished: number;
+  /** First open of the link to Finish: how long the check-in itself took. */
+  medianInCheckInMs: number | null;
+  /** Invitation sent to Finish: how long after the email they finished. */
+  medianFromInviteMs: number | null;
+  /** Open-to-finish divided by the contact's project count. */
+  medianPerProjectMs: number | null;
+  finishedWithinHour: number;
+  finishedWithinDay: number;
+  /** Open-to-finish, bucketed. */
+  buckets: { label: string; count: number }[];
+};
+
+const MINUTE = 60_000;
+const COMPLETION_BUCKETS = [
+  { label: "Under 1 min", below: MINUTE },
+  { label: "1–2 min", below: 2 * MINUTE },
+  { label: "2–5 min", below: 5 * MINUTE },
+  { label: "5–15 min", below: 15 * MINUTE },
+  { label: "15–60 min", below: 60 * MINUTE },
+  { label: "Over an hour", below: Infinity },
+];
+
+function median(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/**
+ * How long finishing contacts took. Medians, so one link left open overnight
+ * does not swamp the rest. A finish missing its open or send time is counted
+ * as finished but left out of that timing rather than guessed.
+ */
+export function completionTimes(
+  recipients: { sentAt: Date | null; openedAt: Date | null; completedAt: Date | null; projectCount: number }[],
+): CompletionTimes {
+  const done = recipients.filter((r) => r.completedAt !== null);
+  const inCheckIn = done.flatMap((r) => (r.openedAt ? [{ ms: Math.max(0, r.completedAt!.getTime() - r.openedAt.getTime()), projects: r.projectCount }] : []));
+  const fromInvite = done.flatMap((r) => (r.sentAt ? [Math.max(0, r.completedAt!.getTime() - r.sentAt.getTime())] : []));
+  return {
+    finished: done.length,
+    medianInCheckInMs: median(inCheckIn.map((t) => t.ms)),
+    medianFromInviteMs: median(fromInvite),
+    medianPerProjectMs: median(inCheckIn.filter((t) => t.projects > 0).map((t) => t.ms / t.projects)),
+    finishedWithinHour: fromInvite.filter((ms) => ms < 60 * MINUTE).length,
+    finishedWithinDay: fromInvite.filter((ms) => ms < 24 * 60 * MINUTE).length,
+    buckets: COMPLETION_BUCKETS.map((bucket, index) => ({
+      label: bucket.label,
+      count: inCheckIn.filter((t) => t.ms < bucket.below && t.ms >= (COMPLETION_BUCKETS[index - 1]?.below ?? 0)).length,
+    })),
+  };
+}
+
 /** Everything the campaign story needs, in one pass. */
 export async function getCampaignAnalytics(campaignId: string): Promise<CampaignAnalytics | null> {
   const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
@@ -164,7 +222,7 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
 
   const recipients = await prisma.checkInRecipient.findMany({
     where: { campaignId },
-    select: { openedAt: true },
+    select: { sentAt: true, openedAt: true, completedAt: true, _count: { select: { items: true } } },
   });
 
   const responded = items.filter((item) => item.submittedAt !== null);
@@ -199,6 +257,7 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
     confirmedNoChangeCount: noChange.length,
     confirmedNoChangeValue: sum(noChange),
     withheldCount: items.filter((item) => item.syncStatus === "WITHHELD").length,
+    completion: completionTimes(recipients.map((r) => ({ sentAt: r.sentAt, openedAt: r.openedAt, completedAt: r.completedAt, projectCount: r._count.items }))),
     movements: responded.map((item) => ({
       opportunityName: item.projectName ?? item.opportunityName,
       accountName: item.accountName,

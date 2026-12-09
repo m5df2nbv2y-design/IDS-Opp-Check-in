@@ -9,7 +9,7 @@ import {
   SyncStatusBadge,
   ValueTile,
 } from "@/components/ui/primitives";
-import { formatAmount, formatCompactAmount, formatDateTime, formatShortDate, pluralize } from "@/lib/format";
+import { formatAmount, formatCompactAmount, formatDateTime, formatDuration, formatShortDate, pluralize } from "@/lib/format";
 import { stageLabel } from "@/lib/stages";
 import {
   getCampaignAnalytics,
@@ -288,6 +288,46 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               value is claimed as caused by the check-in.
             </p>
           </Panel>
+
+          <section className="space-y-3">
+            <h2 className="text-[15px] font-semibold text-ink">
+              Time to complete <span className="font-normal text-muted">· {analytics.campaignName}</span>
+            </h2>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <StatTile
+                label="Finished"
+                value={analytics.completion.finished}
+                tone="success"
+                progress={analytics.recipientCount ? analytics.completion.finished / analytics.recipientCount : 0}
+                hint={`of ${analytics.recipientCount} contacts`}
+              />
+              <StatTile
+                label="Typical time in the check-in"
+                value={formatDuration(analytics.completion.medianInCheckInMs)}
+                hint={analytics.completion.medianPerProjectMs !== null ? `about ${formatDuration(analytics.completion.medianPerProjectMs)} per project` : undefined}
+              />
+              <StatTile
+                label="Typical time from invitation to finish"
+                value={formatDuration(analytics.completion.medianFromInviteMs)}
+              />
+              <StatTile
+                label="Finished within an hour of the email"
+                value={analytics.completion.finishedWithinHour}
+                hint={`${analytics.completion.finishedWithinDay} within a day`}
+              />
+            </div>
+            {analytics.completion.finished > 0 ? (
+              <Panel title="Time in the check-in" aside="First open of the link to Finish · contacts">
+                <BarList
+                  rows={analytics.completion.buckets.map((bucket) => ({ label: bucket.label, value: bucket.count, display: bucket.count.toLocaleString("en-US") }))}
+                />
+                <p className="mt-4 text-[12px] leading-relaxed text-muted">
+                  Typical means the median: half the contacts were quicker, half slower, so one link left open overnight does not skew it.
+                  Time in the check-in runs from the first time the link was opened to Finish, so it includes reading and any break taken.
+                </p>
+              </Panel>
+            ) : null}
+          </section>
 
           <section id="customers" className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-3">

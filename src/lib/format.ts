@@ -89,3 +89,18 @@ export function formatReportAmount(amount: number): string {
   }
   return currency.format(amount);
 }
+
+/** A length of time as a person would say it: "42 sec", "3 min", "2 h 10 min", "1.5 days". */
+export function formatDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined) return "—";
+  const minutes = Math.round(ms / 60_000);
+  if (ms < 60_000) return `${Math.round(ms / 1000)} sec`;
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest ? `${hours} h ${rest} min` : `${hours} h`;
+  }
+  const days = Math.round((ms / 86_400_000) * 10) / 10;
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
