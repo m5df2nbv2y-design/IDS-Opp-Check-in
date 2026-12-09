@@ -182,7 +182,8 @@ export async function syncCampaignResponses(
         }),
         prisma.opportunity.update({
           where: { id: item.opportunityId },
-          data: { currentStage: nextStage, ...(dateChanged ? { closeDate: item.updatedCloseDate } : {}), lastSyncedAt: new Date() },
+          // Salesforce now has it closed too; the next refresh still records the final outcome (it keys on outcomeObservedAt).
+          data: { currentStage: nextStage, isOpen: !isClosedStage(nextStage), ...(dateChanged ? { closeDate: item.updatedCloseDate } : {}), lastSyncedAt: new Date() },
         }),
       ]);
 
