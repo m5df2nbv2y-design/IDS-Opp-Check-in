@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import {
   BarList,
   Card,
@@ -32,7 +33,9 @@ export const dynamic = "force-dynamic";
  * on a dashboard.
  */
 export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
-  const outcome = outcomeKey((await searchParams)?.outcome);
+  const query = await searchParams;
+  const outcome = outcomeKey(query?.outcome);
+  const showUnwritten = query?.unwritten === "1";
   const campaigns = await listCampaigns();
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
   const [analytics, evidence, results] = await Promise.all([
@@ -155,13 +158,77 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
             value={formatCompactAmount(results.confirmedNoChange.value)}
             count={results.confirmedNoChange.count}
           />
-          <StatTile
-            label="Written to Salesforce"
-            value={results.writtenToSalesforce}
-            progress={results.responded.count ? results.writtenToSalesforce / results.responded.count : 0}
-            hint={`of ${results.responded.count} answered`}
-          />
+          <a
+            href={showUnwritten ? "/admin/analytics" : "/admin/analytics?unwritten=1#not-written"}
+            aria-current={showUnwritten ? "true" : undefined}
+            className={`block rounded-card transition hover:shadow-md focus-visible:outline-2 focus-visible:outline-brand ${showUnwritten ? "ring-2 ring-brand" : ""}`}
+          >
+            <StatTile
+              label="Written to Salesforce"
+              value={results.writtenToSalesforce}
+              progress={results.responded.count ? results.writtenToSalesforce / results.responded.count : 0}
+              hint={`of ${results.responded.count} answered · ${results.notWritten.length} not written`}
+            />
+            <span className="sr-only">{showUnwritten ? "Hide" : "Show"} the answers not written to Salesforce</span>
+          </a>
         </div>
+        {showUnwritten ? (() => {
+          const toWrite = results.notWritten.filter((row) => row.needsWrite).length;
+          return (
+            <Card as="section" className="overflow-x-auto">
+              <div id="not-written" className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+                <div>
+                  <h3 className="text-[15px] font-semibold text-ink">
+                    Not written to Salesforce <span className="font-normal text-muted">({results.notWritten.length})</span>
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-muted">
+                    {toWrite} still to write (pending, held for review, failed or unconfirmed: open the campaign to approve or retry) ·{" "}
+                    {results.notWritten.length - toWrite} with nothing to write (skipped by the contact, or no change)
+                  </p>
+                </div>
+                <a href="/admin/analytics" className="text-[13px] font-semibold text-brand hover:underline">Close</a>
+              </div>
+              {results.notWritten.length === 0 ? (
+                <p className="px-5 py-6 text-[13px] text-muted">Every answer is written to Salesforce.</p>
+              ) : (
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                      <th className="px-5 py-2.5 font-semibold">Opportunity</th>
+                      <th className="py-2.5 pr-4 font-semibold">Campaign</th>
+                      <th className="py-2.5 pr-4 text-right font-semibold">Amount</th>
+                      <th className="py-2.5 pr-4 font-semibold">Status</th>
+                      <th className="py-2.5 pr-5 text-right font-semibold">Answered</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {results.notWritten.map((row, index) => (
+                      <Fragment key={row.itemId}>
+                      {!row.needsWrite && (index === 0 || results.notWritten[index - 1].needsWrite) ? (
+                        <tr className="bg-canvas/60">
+                          <td colSpan={5} className="px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">Nothing to write</td>
+                        </tr>
+                      ) : null}
+                      <tr>
+                        <td className="px-5 py-2.5">
+                          <div className="font-medium text-ink">{row.opportunityName}</div>
+                          <div className="text-[12px] text-muted">{row.accountName} · {row.contactName}</div>
+                        </td>
+                        <td className="py-2.5 pr-4">
+                          <a href={`/admin/campaigns/${row.campaignId}`} className="text-brand hover:underline">{row.campaignName}</a>
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{formatAmount(row.amount)}</td>
+                        <td className="py-2.5 pr-4"><SyncStatusBadge status={row.syncStatus} /></td>
+                        <td className="whitespace-nowrap py-2.5 pr-5 text-right text-[12px] tabular-nums text-muted">{formatDateTime(row.submittedAt)}</td>
+                      </tr>
+                      </Fragment>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+          );
+        })() : null}
         <p className="max-w-3xl text-[12px] text-muted">
           Only what contacts told us in their check-in, across every sent campaign. An
           opportunity reached by more than one campaign counts once, by its latest answer.
