@@ -1,3 +1,4 @@
+import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
@@ -186,6 +187,17 @@ describe("both exports render from the one snapshot", () => {
 
     expect(header).toBe("%PDF-");
     expect(pdf.byteLength).toBeGreaterThan(2000);
+  });
+
+  it("prints every page on IDS letterhead", async () => {
+    const report = await buildPipelineReport();
+    const doc = await PDFDocument.load(await renderExecutiveBrief(report));
+
+    expect(doc.getPageCount()).toBeGreaterThan(0);
+    for (const page of doc.getPages()) {
+      const images = page.node.Resources()?.lookup(PDFName.of("XObject"), PDFDict);
+      expect(images?.keys().length ?? 0).toBeGreaterThan(0); // the IDS logo
+    }
   });
 
   it("produces a workbook with every required sheet and header", async () => {
