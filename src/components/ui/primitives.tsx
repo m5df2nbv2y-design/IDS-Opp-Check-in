@@ -207,7 +207,8 @@ export function ValueTile({
   );
 }
 
-export type BarListRow = { label: string; value: number; display: string; hint?: string };
+/** With `href`, the whole row is a link (`active` rings the one that is open). */
+export type BarListRow = { label: string; value: number; display: string; hint?: string; href?: string; active?: boolean };
 
 /** Tremor-style bar list: one bar per row, scaled to the largest value. */
 export function BarList({ rows, tone = "brand" }: { rows: BarListRow[]; tone?: "brand" | "success" }) {
@@ -215,18 +216,31 @@ export function BarList({ rows, tone = "brand" }: { rows: BarListRow[]; tone?: "
   const bar = tone === "success" ? "bg-emerald-500/15" : "bg-brand/15";
   return (
     <ul className="space-y-2.5 text-[13px]">
-      {rows.map((row) => (
-        <li key={row.label} className="flex items-center gap-3">
-          <div className="relative h-8 min-w-0 flex-1 overflow-hidden rounded bg-canvas">
-            <div className={`absolute inset-y-0 left-0 rounded ${bar}`} style={{ width: `${(row.value / max) * 100}%` }} />
-            <span className="absolute inset-y-0 left-3 right-3 flex items-center gap-2 truncate">
-              <span className="font-medium text-ink">{row.label}</span>
-              {row.hint ? <span className="truncate text-[12px] text-muted">{row.hint}</span> : null}
-            </span>
-          </div>
-          <span className="w-20 shrink-0 text-right font-medium tabular-nums text-ink">{row.display}</span>
-        </li>
-      ))}
+      {rows.map((row) => {
+        const content = (
+          <>
+            <div className={`relative h-8 min-w-0 flex-1 overflow-hidden rounded bg-canvas ${row.active ? "ring-2 ring-brand" : ""}`}>
+              <div className={`absolute inset-y-0 left-0 rounded ${bar}`} style={{ width: `${(row.value / max) * 100}%` }} />
+              <span className="absolute inset-y-0 left-3 right-3 flex items-center gap-2 truncate">
+                <span className="font-medium text-ink">{row.label}</span>
+                {row.hint ? <span className="truncate text-[12px] text-muted">{row.hint}</span> : null}
+              </span>
+            </div>
+            <span className="w-20 shrink-0 text-right font-medium tabular-nums text-ink">{row.display}</span>
+          </>
+        );
+        return (
+          <li key={row.label}>
+            {row.href ? (
+              <a href={row.href} aria-current={row.active ? "true" : undefined} className="flex items-center gap-3 rounded transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-brand">
+                {content}
+              </a>
+            ) : (
+              <div className="flex items-center gap-3">{content}</div>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
