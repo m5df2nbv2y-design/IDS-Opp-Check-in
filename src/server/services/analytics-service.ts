@@ -125,7 +125,26 @@ export type CampaignResults = {
   skipped: Tally;
   /** Answers the app wrote back to Salesforce. */
   writtenToSalesforce: number;
+  /** Every other answer (responded minus written): still-to-write first, then nothing-to-write; larger amounts first. */
+  notWritten: NotWrittenRow[];
 };
+
+export type NotWrittenRow = {
+  itemId: string;
+  campaignId: string;
+  campaignName: string;
+  opportunityName: string;
+  accountName: string;
+  contactName: string;
+  amount: number;
+  syncStatus: string;
+  submittedAt: Date;
+  /** False when there is nothing to write: the contact skipped it, or answered with no change. */
+  needsWrite: boolean;
+};
+
+/** Answers with nothing to send to Salesforce. Every other unwritten status still needs a write or a decision. */
+const NOTHING_TO_WRITE = new Set(["SKIPPED", "CONTACT_SKIPPED"]);
 
 /** Everything the campaign story needs, in one pass. */
 export async function getCampaignAnalytics(campaignId: string): Promise<CampaignAnalytics | null> {
@@ -284,8 +303,10 @@ export async function getCampaignResults(): Promise<CampaignResults> {
     prisma.checkInOpportunity.findMany({
       where: { recipient: { sentAt: { not: null }, campaign: { status: { not: "DRAFT" } } } },
       select: {
-        opportunityId: true, amount: true, submittedAt: true, syncStatus: true,
+        id: true, opportunityId: true, amount: true, submittedAt: true, syncStatus: true,
         previousStatus: true, updatedStatus: true, previousCloseDate: true, updatedCloseDate: true, skippedAt: true,
+        opportunityName: true, projectName: true, accountName: true,
+        recipient: { select: { contact: { select: { name: true } }, campaign: { select: { id: true, name: true } } } },
       },
     }),
   ]);
@@ -321,5 +342,20 @@ export async function getCampaignResults(): Promise<CampaignResults> {
     confirmedNoChange: tally(open.filter((row) => !stageChanged(row) && !dateChanged(row))),
     skipped: tally(skipped),
     writtenToSalesforce: answered.filter((row) => row.syncStatus === "SYNCED").length,
+    notWritten: answered
+      .filter((row) => row.syncStatus !== "SYNCED")
+      .map((row) => ({
+        itemId: row.id,
+        campaignId: row.recipient.campaign.id,
+        campaignName: row.recipient.campaign.name,
+        opportunityName: row.projectName ?? row.opportunityName,
+        accountName: row.accountName,
+        contactName: row.recipient.contact.name,
+        amount: row.amount,
+        syncStatus: row.syncStatus,
+        submittedAt: row.submittedAt!,
+        needsWrite: !NOTHING_TO_WRITE.has(row.syncStatus),
+      }))
+      .sort((a, b) => Number(b.needsWrite) - Number(a.needsWrite) || b.amount - a.amount),
   };
 }

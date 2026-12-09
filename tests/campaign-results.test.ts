@@ -67,6 +67,32 @@ describe("getCampaignResults", () => {
     expect(unanswered.submittedAt).toBeNull();
   });
 
+  it("lists every answer not yet written to Salesforce, still-to-write first", async () => {
+    const { campaignId } = await launchCampaignAndCollectTokens();
+    const [synced, held, failed, pending, noChange, skipped, unanswered] = await prisma.checkInOpportunity.findMany({
+      where: { recipient: { campaignId } },
+      orderBy: { amount: "desc" },
+    });
+    await answer(synced.id, { updatedStatus: "NEGOTIATION", syncStatus: "SYNCED" });
+    await answer(held.id, { updatedStatus: "QUALIFICATION", syncStatus: "WITHHELD" });
+    await answer(failed.id, { updatedStatus: "CLOSED_LOST", syncStatus: "FAILED" });
+    await answer(pending.id, { updatedStatus: "PROPOSAL", syncStatus: "PENDING" });
+    await answer(noChange.id, { syncStatus: "SKIPPED" });
+    await prisma.checkInOpportunity.update({ where: { id: skipped.id }, data: { submittedAt: new Date(), skippedAt: new Date(), syncStatus: "CONTACT_SKIPPED" } });
+
+    const results = await getCampaignResults();
+    expect(results.notWritten).toHaveLength(results.responded.count - results.writtenToSalesforce);
+    expect(results.notWritten.map((row) => [row.syncStatus, row.needsWrite])).toEqual([
+      ...[held, failed, pending].sort((a, b) => b.amount - a.amount).map((item) => [
+        { [held.id]: "WITHHELD", [failed.id]: "FAILED", [pending.id]: "PENDING" }[item.id], true,
+      ]),
+      ["SKIPPED", false],
+      ["CONTACT_SKIPPED", false],
+    ]);
+    expect(results.notWritten[0]).toMatchObject({ campaignId, opportunityName: expect.any(String), accountName: expect.any(String), contactName: expect.any(String) });
+    expect(results.notWritten.some((row) => row.itemId === unanswered.id || row.itemId === synced.id)).toBe(false);
+  });
+
   it("counts an opportunity once, by its latest answer, when two campaigns reached it", async () => {
     const first = await launchCampaignAndCollectTokens("First");
     const item = await prisma.checkInOpportunity.findFirstOrThrow({ where: { recipient: { campaignId: first.campaignId } } });
