@@ -393,3 +393,54 @@ describe("the mock org refuses to re-close an already closed record", () => {
     );
   });
 });
+
+/**
+ * Between the write-back and the next refresh. Salesforce has the record as
+ * Closed Lost the moment the write succeeds, so the app's copy must stop
+ * counting it as open then, not hours later at the refresh (Josh, 2026-12-09:
+ * three Closed Lost answers showed in Open pipeline by stage). The refresh
+ * must still record the final outcome afterwards.
+ */
+describe("a written Closed Lost answer leaves the open pipeline before the next refresh", () => {
+  const CLOSED_EXTERNAL_ID = "006Ab00000Opp05AAA";
+  let opportunityId: string;
+
+  beforeEach(async () => {
+    await resetDatabase();
+    const { campaignId, tokens } = await launchCampaignAndCollectTokens("Write Closes");
+    const token = tokens.get("Jane Doe")!;
+    const items = await prisma.checkInOpportunity.findMany({
+      where: { id: { in: (await itemsForContact(campaignId, "Jane Doe")).map((item) => item.id) } },
+      include: { opportunity: { select: { id: true, externalId: true, currentStage: true } } },
+    });
+    for (const item of items) {
+      const isClosing = item.opportunity.externalId === CLOSED_EXTERNAL_ID;
+      if (isClosing) opportunityId = item.opportunity.id;
+      const saved = await saveResponse({
+        token,
+        itemId: item.id,
+        stage: isClosing ? "CLOSED_LOST" : item.opportunity.currentStage,
+        comment: isClosing ? "Project cancelled." : null,
+      });
+      expect(saved.ok).toBe(true);
+    }
+    expect((await completeCheckIn(token)).ok).toBe(true);
+  });
+
+  it("is no longer open, and no closed stage reaches Open pipeline by stage", async () => {
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunityId } });
+    expect(stored.currentStage).toBe("CLOSED_LOST");
+    expect(stored.isOpen).toBe(false);
+
+    const evidence = await getSnapshotEvidence();
+    expect(evidence.pipelineByStage.map((row) => row.stage)).not.toContain("CLOSED_LOST");
+  });
+
+  it("still has its final outcome recorded by the next refresh", async () => {
+    await refreshCatalogFromSalesforce("test");
+    const stored = await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunityId } });
+    expect(stored.isOpen).toBe(false);
+    expect(stored.finalStage).toBe("Closed Lost");
+    expect(stored.outcomeObservedAt).toBeInstanceOf(Date);
+  });
+});
