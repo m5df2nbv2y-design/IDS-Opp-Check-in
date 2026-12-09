@@ -12,6 +12,9 @@ import { formatAmount, formatCompactAmount, formatDateTime, formatShortDate, plu
 import { stageLabel } from "@/lib/stages";
 import {
   getCampaignAnalytics,
+  OUTCOMES,
+  outcomeKey,
+  type OutcomeKey,
   getCampaignResults,
   getSnapshotEvidence,
 } from "@/server/services/analytics-service";
@@ -28,7 +31,8 @@ export const dynamic = "force-dynamic";
  * caused by it. Attribution is a methodology to be defined, not a claim to make
  * on a dashboard.
  */
-export default async function AnalyticsPage() {
+export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/analytics">) {
+  const outcome = outcomeKey((await searchParams)?.outcome);
   const campaigns = await listCampaigns();
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
   const [analytics, evidence, results] = await Promise.all([
@@ -36,6 +40,13 @@ export default async function AnalyticsPage() {
     getSnapshotEvidence(),
     getCampaignResults(),
   ]);
+
+  // Each bar opens "What the customers told us" filtered to its own opportunities; clicking it again clears the filter.
+  const outcomeLink = (key: OutcomeKey) => ({
+    href: outcome === key ? "/admin/analytics#customers" : `/admin/analytics?outcome=${key}#customers`,
+    active: outcome === key,
+  });
+  const shownMovements = analytics ? (outcome ? analytics.movements.filter((m) => m.outcomes.includes(outcome)) : analytics.movements) : [];
 
   return (
     <div className="space-y-6">
@@ -188,10 +199,10 @@ export default async function AnalyticsPage() {
             <BarList
               tone="success"
               rows={[
-                { label: "Moved stage", value: analytics.stageMovedValue, display: formatCompactAmount(analytics.stageMovedValue), hint: `${analytics.stageMovedCount} ${pluralize(analytics.stageMovedCount, "opportunity", "opportunities")}` },
-                { label: "New date", value: analytics.closeDateMovedValue, display: formatCompactAmount(analytics.closeDateMovedValue), hint: `${analytics.closeDateMovedCount} ${pluralize(analytics.closeDateMovedCount, "opportunity", "opportunities")}` },
-                { label: "Closed out", value: analytics.closedOutValue, display: formatCompactAmount(analytics.closedOutValue), hint: `${analytics.closedOutCount} ${pluralize(analytics.closedOutCount, "opportunity", "opportunities")}` },
-                { label: "No change", value: analytics.confirmedNoChangeValue, display: formatCompactAmount(analytics.confirmedNoChangeValue), hint: `${analytics.confirmedNoChangeCount} ${pluralize(analytics.confirmedNoChangeCount, "opportunity", "opportunities")}` },
+                { ...outcomeLink("moved"), label: "Moved stage", value: analytics.stageMovedValue, display: formatCompactAmount(analytics.stageMovedValue), hint: `${analytics.stageMovedCount} ${pluralize(analytics.stageMovedCount, "opportunity", "opportunities")}` },
+                { ...outcomeLink("newDate"), label: "New date", value: analytics.closeDateMovedValue, display: formatCompactAmount(analytics.closeDateMovedValue), hint: `${analytics.closeDateMovedCount} ${pluralize(analytics.closeDateMovedCount, "opportunity", "opportunities")}` },
+                { ...outcomeLink("closedOut"), label: "Closed out", value: analytics.closedOutValue, display: formatCompactAmount(analytics.closedOutValue), hint: `${analytics.closedOutCount} ${pluralize(analytics.closedOutCount, "opportunity", "opportunities")}` },
+                { ...outcomeLink("noChange"), label: "No change", value: analytics.confirmedNoChangeValue, display: formatCompactAmount(analytics.confirmedNoChangeValue), hint: `${analytics.confirmedNoChangeCount} ${pluralize(analytics.confirmedNoChangeCount, "opportunity", "opportunities")}` },
               ]}
             />
             <p className="mt-4 text-[12px] leading-relaxed text-muted">
@@ -211,15 +222,22 @@ export default async function AnalyticsPage() {
             </p>
           </Panel>
 
-          <section className="space-y-3">
-            <h2 className="text-[15px] font-semibold text-ink">
-              What the customers told us{" "}
-              <span className="font-normal text-muted">({analytics.movements.length})</span>
-            </h2>
-            {analytics.movements.length === 0 ? (
+          <section id="customers" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="text-[15px] font-semibold text-ink">
+                What the customers told us{outcome ? ` · ${OUTCOMES[outcome].label}` : ""}{" "}
+                <span className="font-normal text-muted">({shownMovements.length})</span>
+              </h2>
+              {outcome ? (
+                <a href="/admin/analytics#customers" className="text-[13px] font-semibold text-brand hover:underline">
+                  Show all {analytics.movements.length}
+                </a>
+              ) : null}
+            </div>
+            {shownMovements.length === 0 ? (
               <EmptyState
-                title="No responses yet"
-                body="Responses appear here as soon as a contact completes their check-in."
+                title={outcome ? "No answers here yet" : "No responses yet"}
+                body={outcome ? "No answered opportunity falls under this bar yet." : "Responses appear here as soon as a contact completes their check-in."}
               />
             ) : (
               <Card className="overflow-x-auto">
@@ -235,7 +253,7 @@ export default async function AnalyticsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {analytics.movements.map((movement, index) => (
+                    {shownMovements.map((movement, index) => (
                       <tr key={`${movement.opportunityName}-${index}`} className="align-top">
                         <td className="px-5 py-3">
                           <div className="font-medium text-ink">{movement.opportunityName}</div>

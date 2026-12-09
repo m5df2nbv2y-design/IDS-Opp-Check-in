@@ -24,7 +24,49 @@ export type MovementRow = {
   toCloseDate: Date | null;
   respondedAt: Date | null;
   syncStatus: string;
+  /** The Outcome bars this answer counts toward (none when skipped). */
+  outcomes: OutcomeKey[];
 };
+
+type AnsweredFacts = {
+  submittedAt: Date | null;
+  skippedAt: Date | null;
+  previousStatus: string;
+  updatedStatus: string | null;
+  previousCloseDate: Date | null;
+  updatedCloseDate: Date | null;
+};
+
+const answeredNotSkipped = (i: AnsweredFacts) => i.submittedAt !== null && i.skippedAt === null;
+const movedStage = (i: AnsweredFacts) =>
+  answeredNotSkipped(i) && i.updatedStatus !== null && i.updatedStatus !== i.previousStatus && !isClosedStage(i.updatedStatus);
+const closedOutStage = (i: AnsweredFacts) => answeredNotSkipped(i) && isClosedStage(i.updatedStatus);
+
+/**
+ * The "Outcome observed after contact" bars. Each bar's count and the list it
+ * opens use the same test, so they cannot disagree. New date overlaps the others.
+ */
+export const OUTCOMES = {
+  moved: { label: "Moved stage", includes: movedStage },
+  newDate: {
+    label: "New date",
+    includes: (i: AnsweredFacts) =>
+      answeredNotSkipped(i) && i.updatedCloseDate !== null && i.updatedCloseDate.getTime() !== (i.previousCloseDate?.getTime() ?? NaN),
+  },
+  closedOut: { label: "Closed out", includes: closedOutStage },
+  noChange: { label: "No change", includes: (i: AnsweredFacts) => answeredNotSkipped(i) && !movedStage(i) && !closedOutStage(i) },
+} satisfies Record<string, { label: string; includes: (i: AnsweredFacts) => boolean }>;
+
+export type OutcomeKey = keyof typeof OUTCOMES;
+
+export function outcomesOf(item: AnsweredFacts): OutcomeKey[] {
+  return (Object.keys(OUTCOMES) as OutcomeKey[]).filter((key) => OUTCOMES[key].includes(item));
+}
+
+/** An `?outcome=` value from the URL, or null when it is not a bar. */
+export function outcomeKey(value: string | string[] | undefined): OutcomeKey | null {
+  return typeof value === "string" && Object.hasOwn(OUTCOMES, value) ? (value as OutcomeKey) : null;
+}
 
 export type CampaignAnalytics = {
   campaignId: string;
@@ -107,16 +149,10 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
   });
 
   const responded = items.filter((item) => item.submittedAt !== null);
-  const closedOut = responded.filter((item) => isClosedStage(item.updatedStatus));
-  const skippedItems = responded.filter((item) => item.skippedAt !== null);
-  const stageMoved = responded.filter(
-    (item) => item.updatedStatus !== null && item.updatedStatus !== item.previousStatus && !isClosedStage(item.updatedStatus),
-  );
-  const closeDateMoved = responded.filter(
-    (item) =>
-      item.updatedCloseDate !== null &&
-      item.updatedCloseDate.getTime() !== (item.previousCloseDate?.getTime() ?? NaN),
-  );
+  const closedOut = responded.filter(OUTCOMES.closedOut.includes);
+  const stageMoved = responded.filter(OUTCOMES.moved.includes);
+  const closeDateMoved = responded.filter(OUTCOMES.newDate.includes);
+  const noChange = responded.filter(OUTCOMES.noChange.includes);
 
   const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0);
 
@@ -141,8 +177,8 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
     closedOutValue: sum(closedOut),
     closeDateMovedCount: closeDateMoved.length,
     closeDateMovedValue: sum(closeDateMoved),
-    confirmedNoChangeCount: responded.length - stageMoved.length - closedOut.length - skippedItems.length,
-    confirmedNoChangeValue: sum(responded) - sum(stageMoved) - sum(closedOut) - sum(skippedItems),
+    confirmedNoChangeCount: noChange.length,
+    confirmedNoChangeValue: sum(noChange),
     withheldCount: items.filter((item) => item.syncStatus === "WITHHELD").length,
     movements: responded.map((item) => ({
       opportunityName: item.projectName ?? item.opportunityName,
@@ -156,6 +192,7 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
       toCloseDate: item.updatedCloseDate,
       respondedAt: item.submittedAt,
       syncStatus: item.syncStatus,
+      outcomes: outcomesOf(item),
     })),
   };
 }
