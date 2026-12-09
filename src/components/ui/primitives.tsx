@@ -7,12 +7,14 @@ export function Card({
   children,
   className = "",
   as: Tag = "div",
+  id,
 }: {
   children: ReactNode;
   className?: string;
   as?: "div" | "section" | "article" | "li";
+  id?: string;
 }) {
-  return <Tag className={`rounded-card border border-line bg-surface shadow-[0_1px_2px_rgba(31,37,47,0.04)] ${className}`}>{children}</Tag>;
+  return <Tag id={id} className={`rounded-card border border-line bg-surface shadow-[0_1px_2px_rgba(31,37,47,0.04)] ${className}`}>{children}</Tag>;
 }
 
 export function Wordmark({ subdued = false }: { subdued?: boolean }) {

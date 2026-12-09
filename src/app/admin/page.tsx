@@ -235,7 +235,7 @@ export default async function AdminDashboardPage({
         </Card>
       </div>
 
-      <Card as="section" className="overflow-hidden">
+      <Card as="section" id="queue" className="scroll-mt-4 overflow-hidden">
         <h2 className="sr-only">Your opportunity queue</h2>
         <nav aria-label="Queue status" className="border-b border-line px-5 py-3.5">
           <div className="inline-flex flex-wrap rounded-md border border-line bg-canvas p-0.5 text-[13px]">
