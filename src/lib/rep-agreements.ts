@@ -16,7 +16,7 @@ export type RepAgreement = {
 export const REP_AGREEMENTS_AS_OF = "20 Nov 2026";
 
 export const REP_AGREEMENTS: RepAgreement[] = [
-  { account: "AB Creative", exclusive: ["MO", "KS", "IA"], nonExclusive: ["NE", "OK"], source: "2025 exclusive agreement; OK from the 2025 authorization letter" },
+  // AB Creative's 2025 exclusivity (MO, KS, IA) has ended: no exclusive states (Josh, 11 Dec 2026). Salesforce governs it.
   { account: "Northwest Playground", exclusive: ["WA", "OR"], nonExclusive: [], source: "2026 KCDA dealer/installer letter" },
   { account: "Playspace Designs", exclusive: ["UT"], nonExclusive: ["AZ", "MT", "ID"], source: "2024 Mohave letter" },
   { account: "Zoom Rec", exclusive: [], nonExclusive: ["CA", "AZ"], source: "current non-exclusive template (2024–25)" },
