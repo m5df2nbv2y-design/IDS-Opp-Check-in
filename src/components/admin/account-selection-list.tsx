@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { setSelectionAction } from "@/app/admin/actions";
 import { AccountTypeBadge, StageBadge } from "@/components/ui/primitives";
 import { accountTypeLabel } from "@/lib/account-types";
+import { FOCUS_LABELS } from "@/lib/focus";
 import { formatAmount, formatCompactAmount, formatDay, formatShortDate, pluralize } from "@/lib/format";
 import { selectAllState } from "@/lib/select-all";
 import type { DraftAccountGroup, DraftOpportunityRow } from "@/server/services/campaign-draft-service";
@@ -193,6 +194,14 @@ function OpportunityRow({ row }: { row: DraftOpportunityRow }) {
           <span title={row.lastModifiedAt ? `Salesforce last modified ${new Date(row.lastModifiedAt).toISOString()}` : "No Salesforce modification date has been imported for this opportunity"}>
             {row.lastModifiedAt ? `SF modified ${formatDay(row.lastModifiedAt)}` : "SF modified — unknown"}
           </span>
+          <span title="Salesforce Last Activity: the last logged task or event">
+            {row.lastActivityAt ? `Last activity ${formatShortDate(row.lastActivityAt)}` : "No activity logged"}
+          </span>
+          {row.focus ? (
+            <span className={`rounded px-1.5 font-semibold ${row.focus === "stale" ? "bg-stone-200 text-stone-700" : "bg-amber-100 text-amber-800"}`}>
+              {FOCUS_LABELS[row.focus]}
+            </span>
+          ) : null}
           <a href={row.salesforceUrl} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">
             SFX ↗
           </a>

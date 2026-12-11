@@ -122,7 +122,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const SITE_FIELDS = ["Site_Location__c", "Site_State__c"] as const;
 
 const OPEN_OPPORTUNITY_SOQL = `
-  SELECT Id, Name, Amount, StageName, CloseDate, CreatedDate, LastModifiedDate, OwnerId,
+  SELECT Id, Name, Amount, StageName, CloseDate, CreatedDate, LastModifiedDate, LastActivityDate, OwnerId,
          AccountId, Account.Name,
          (SELECT ContactId FROM OpportunityContactRoles WHERE IsPrimary = true)
   FROM Opportunity
@@ -692,6 +692,7 @@ export class LiveSalesforceService implements SalesforceService {
       closeDate: row.CloseDate ? new Date(row.CloseDate) : null,
       createdDate: row.CreatedDate ? new Date(row.CreatedDate) : null,
       lastModifiedDate: row.LastModifiedDate ? new Date(row.LastModifiedDate) : null,
+      lastActivityDate: row.LastActivityDate ? new Date(row.LastActivityDate) : null,
       siteCity: row.Site_Location__c?.trim() || null,
       siteState: row.Site_State__c?.trim() || null,
       url: `${instanceUrl}/lightning/r/Opportunity/${row.Id}/view`,
@@ -749,6 +750,7 @@ type SalesforceOpportunityRow = {
   CloseDate: string | null;
   CreatedDate?: string;
   LastModifiedDate?: string;
+  LastActivityDate?: string | null;
   Site_Location__c?: string | null;
   Site_State__c?: string | null;
   OwnerId: string;

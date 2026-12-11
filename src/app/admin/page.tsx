@@ -120,12 +120,17 @@ export default async function AdminDashboardPage({
     label: stage.label,
     value: shownRows.filter((row) => row.currentStage === stage.value).reduce((sum, row) => sum + row.amount, 0),
   }));
+  const focusRows = shownRows.filter((row) => row.focus === "going_quiet" || row.focus === "slipping");
+  const staleRows = shownRows.filter((row) => row.focus === "stale");
+  const sumOf = (rows: typeof shownRows) => rows.reduce((sum, row) => sum + row.amount, 0);
   const activeStatus = typeof params.status === "string" ? params.status : "";
   const tabs = [
     { status: "", label: "All", count: shownOpportunities },
     { status: "eligible", label: "Ready", count: shownSendable },
     { status: "selected", label: "Selected", count: summary.selectedOpportunities },
     { status: "needs_attention", label: "Needs attention", count: shownNeedsAttention },
+    { status: "needs_focus", label: "Needs focus", count: focusRows.length },
+    { status: "stale", label: "Stale", count: staleRows.length },
   ];
 
   return (
@@ -182,7 +187,7 @@ export default async function AdminDashboardPage({
         </section>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         <Link href={statusHref("")} className="rounded-card"><StatTile
           label={filtered ? "Pipeline shown (filtered)" : "Open pipeline"}
           value={formatCompactAmount(shownValue)}
@@ -199,6 +204,17 @@ export default async function AdminDashboardPage({
           value={shownNeedsAttention}
           tone={shownNeedsAttention > 0 ? "warning" : "default"}
           hint="No recipient, not sendable"
+        /></Link>
+        <Link href={statusHref("needs_focus")} className="rounded-card" title="Going quiet: last Salesforce activity 3 to 12 months ago. Slipping: active in the last 90 days but the close date has passed."><StatTile
+          label="Needs focus"
+          value={focusRows.length}
+          tone={focusRows.length > 0 ? "warning" : "default"}
+          hint={`${formatCompactAmount(sumOf(focusRows))} · going quiet or slipping`}
+        /></Link>
+        <Link href={statusHref("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never) and the close date over a year past: candidates to close or update."><StatTile
+          label="Stale"
+          value={staleRows.length}
+          hint={`${formatCompactAmount(sumOf(staleRows))} · no activity or close date in a year`}
         /></Link>
         <Link href={statusHref("selected")} className="rounded-card"><StatTile
           label="Selected"

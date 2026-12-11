@@ -120,6 +120,8 @@ model Opportunity {
   /// import time) and updatedAt (our row's write time). Null when the source
   /// value is unknown — never substituted from a local timestamp.
   salesforceLastModifiedAt DateTime?
+  /// Salesforce Opportunity.LastActivityDate (last logged task or event), a calendar day at UTC midnight. Drives Needs focus / Stale.
+  salesforceLastActivityAt DateTime?
   /// False once the opportunity leaves the open set in Salesforce. Closed
   /// opportunities are kept, never deleted, so past campaigns survive.
   isOpen          Boolean @default(true)

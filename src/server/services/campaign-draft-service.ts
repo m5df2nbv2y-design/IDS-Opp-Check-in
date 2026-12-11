@@ -1,3 +1,4 @@
+import { focusGroup, focusWhere, mountainToday, type FocusGroup } from "@/lib/focus";
 import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 import { prisma } from "@/lib/db";
 import { validResponseDate } from "@/lib/client-response";
@@ -24,7 +25,7 @@ export type SelectionFilters = {
   search?: string;
   /** Internal IDS rep id. */
   ownerId?: string;
-  /** "all" | "eligible" | "needs_attention" | "selected" */
+  /** "all" | "eligible" | "needs_attention" | "selected" | "needs_focus" | "stale" */
   status?: string;
   /** Open stage values (e.g. "PROPOSAL"); none, or none valid, shows every stage. */
   stages?: string[];
@@ -75,6 +76,10 @@ export type DraftOpportunityRow = {
   closeDate: Date | null;
   /** Salesforce Opportunity.LastModifiedDate, or null when unknown. */
   lastModifiedAt: Date | null;
+  /** Salesforce Opportunity.LastActivityDate, or null when no activity is logged. */
+  lastActivityAt: Date | null;
+  /** Stale, going quiet or slipping (see lib/focus.ts); null when none applies. */
+  focus: FocusGroup | null;
   salesforceUrl: string;
   ownerName: string;
   contactName: string | null;
@@ -160,6 +165,7 @@ export async function listDraftAccounts(
 ): Promise<DraftAccountGroup[]> {
   const search = filters.search?.trim();
   const stages = (filters.stages ?? []).filter((value) => OPEN_PIPELINE_STAGES.some((stage) => stage.value === value));
+  const today = mountainToday();
 
   const opportunities = await prisma.opportunity.findMany({
     where: {
@@ -172,6 +178,7 @@ export async function listDraftAccounts(
       // AND, because the date window and search are each an OR: spread into one
       // object, search's OR silently replaced the date window's.
       AND: [
+        filters.status === "needs_focus" || filters.status === "stale" ? focusWhere(filters.status, today) : {},
         (() => {
           const range = toDayRange(filters.modifiedFrom, filters.modifiedTo);
           if (range.gte === undefined && range.lte === undefined) return {};
@@ -227,6 +234,8 @@ export async function listDraftAccounts(
       currentStage: opportunity.currentStage,
       closeDate: opportunity.closeDate,
       lastModifiedAt: opportunity.salesforceLastModifiedAt,
+      lastActivityAt: opportunity.salesforceLastActivityAt,
+      focus: opportunity.isOpen ? focusGroup({ closeDate: opportunity.closeDate, lastActivityAt: opportunity.salesforceLastActivityAt }, today) : null,
       salesforceUrl: opportunity.salesforceUrl,
       ownerName: opportunity.internalRep.name,
       contactName: opportunity.contact?.name ?? null,
