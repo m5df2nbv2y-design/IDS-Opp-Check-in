@@ -24,6 +24,9 @@ describe("Partner Health sync", () => {
 
     const health = await getPartnerHealth();
     expect(health.partners.length).toBeGreaterThan(0);
+    expect(await prisma.partnerAccount.count()).toBeGreaterThan(0);
+    expect(Object.keys(health.territories.states).length).toBeGreaterThan(0);
+    expect(health.states.some((s) => s.openCount > 0)).toBe(true);
     expect(health.syncedAt).not.toBeNull();
     const detail = await getPartnerDetail(health.partners[0].key);
     expect(detail.partner?.name).toBe(health.partners[0].name);

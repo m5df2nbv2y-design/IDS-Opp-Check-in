@@ -480,7 +480,10 @@ model PartnerOpportunity {
   name              String
   stageName         String
   isWon             Boolean   @default(false)
-  amount            Float
+  /// Null when the opportunity has no Amount (counted in the state rankings' missing-amount share).
+  amount            Float?
+  /// Site_State__c as typed in Salesforce.
+  siteState         String?
   /// Calendar dates (Mountain time) stored at UTC midnight.
   createdDate       DateTime?
   /// close_date__c, "close won date".
@@ -489,6 +492,23 @@ model PartnerOpportunity {
   syncedAt          DateTime  @default(now())
 
   @@index([accountExternalId])
+}
+
+/// Every Distributor and Sales Rep Agency account with its territory fields,
+/// replaced on each Salesforce refresh. Feeds the Partner Health territory map.
+model PartnerAccount {
+  externalId            String   @id
+  name                  String
+  /// Raw Account.Type.
+  type                  String
+  /// Rep_Status__c: Exclusive, Authorized, Unauthorized, Potential, Taboo, archive.
+  status                String?
+  /// Rep_Territory__c ("Exclusive Territory"), free text.
+  exclusiveTerritory    String?
+  /// non_exclusive_terriotry__c, free text.
+  nonExclusiveTerritory String?
+  affiliated            Boolean  @default(false)
+  syncedAt              DateTime @default(now())
 }
 
 // ---------------------------------------------------------------------------
