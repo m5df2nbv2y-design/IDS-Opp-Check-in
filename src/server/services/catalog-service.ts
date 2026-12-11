@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getSalesforceService } from "@/server/integrations/salesforce";
 import { AUDIT_EVENTS, recordAudit } from "./audit-service";
 import { resolveRecipients } from "./recipient-resolution-service";
+import { syncPartnerOpportunities } from "./partner-health-service";
 import { recordSnapshot, SNAPSHOT_SOURCES } from "./snapshot-service";
 
 export type CatalogRefreshResult = {
@@ -16,6 +17,8 @@ export type CatalogRefreshResult = {
   snapshotsRecorded: number;
   /** Opportunities that left the open set and whose outcome we captured. */
   outcomesObserved: number;
+  /** Distributor and Sales Rep Agency opportunities stored for Partner Health; null when that read failed. */
+  partnerOpportunities: number | null;
 };
 
 /**
@@ -266,6 +269,15 @@ export async function refreshCatalogFromSalesforce(
     data: { isOpen: false },
   });
 
+  // Partner Health is reporting only: if its read fails, the refresh (and any
+  // campaign launch running it) still succeeds and the audit entry says so.
+  let partnerOpportunities: number | null = null;
+  try {
+    partnerOpportunities = await syncPartnerOpportunities();
+  } catch (error) {
+    console.error("[catalog] partner health sync failed", error);
+  }
+
   const result: CatalogRefreshResult = {
     reps: activeReps.length,
     // Salesforce returns every account; only those with open work belong in "across N organizations".
@@ -276,6 +288,7 @@ export async function refreshCatalogFromSalesforce(
     unresolved: resolution.unresolvedCount,
     snapshotsRecorded,
     outcomesObserved,
+    partnerOpportunities,
   };
 
   await recordAudit({
@@ -288,6 +301,7 @@ export async function refreshCatalogFromSalesforce(
       result.unresolved > 0 ? `${result.unresolved} need attention` : null,
       result.snapshotsRecorded > 0 ? `${result.snapshotsRecorded} snapshots recorded` : null,
       result.outcomesObserved > 0 ? `${result.outcomesObserved} outcomes observed` : null,
+      result.partnerOpportunities === null ? "Partner Health not updated (Salesforce read failed)" : `${result.partnerOpportunities} partner opportunities for Partner Health`,
     ]
       .filter(Boolean)
       .join(" · "),

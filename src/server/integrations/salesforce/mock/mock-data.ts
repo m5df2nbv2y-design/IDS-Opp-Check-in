@@ -79,15 +79,15 @@ const KAREN = MOCK_USERS[5].externalId;
 
 export const MOCK_ACCOUNTS: MockAccountSeed[] = [
   { externalId: "001Ab00000Acc01AAA", name: "ABC Distribution", type: "Distributor", isActive: true },
-  { externalId: "001Ab00000Acc02AAA", name: "XYZ Agency", type: "Agency", isActive: true },
-  { externalId: "001Ab00000Acc03AAA", name: "Northstar Agency", type: "Agency", isActive: true },
+  { externalId: "001Ab00000Acc02AAA", name: "XYZ Agency", type: "Sales Rep Agency", isActive: true },
+  { externalId: "001Ab00000Acc03AAA", name: "Northstar Agency", type: "Sales Rep Agency", isActive: true },
   { externalId: "001Ab00000Acc04AAA", name: "Cascade Medical Supply", type: "Distributor", isActive: true },
   { externalId: "001Ab00000Acc05AAA", name: "Memorial Health Network", type: "Direct Client", isActive: true },
   { externalId: "001Ab00000Acc06AAA", name: "Cornerstone Health Partners", type: "Direct Client", isActive: true },
   { externalId: "001Ab00000Acc07AAA", name: "Beacon Surgical Group", type: "Direct Client", isActive: true },
-  { externalId: "001Ab00000Acc08AAA", name: "Trailhead Imaging Partners", type: "Agency", isActive: true },
+  { externalId: "001Ab00000Acc08AAA", name: "Trailhead Imaging Partners", type: "Sales Rep Agency", isActive: true },
   { externalId: "001Ab00000Acc09AAA", name: "Gulf Coast Medical Distributors", type: "Distributor", isActive: true },
-  { externalId: "001Ab00000Acc10AAA", name: "Ridgeline Health Advisors", type: "Agency", isActive: true },
+  { externalId: "001Ab00000Acc10AAA", name: "Ridgeline Health Advisors", type: "Sales Rep Agency", isActive: true },
   { externalId: "001Ab00000Acc11AAA", name: "Summit Care Alliance", type: "Direct Client", isActive: true },
   { externalId: "001Ab00000Acc12AAA", name: "Harborview Health System", type: "Direct Client", isActive: true },
 ];

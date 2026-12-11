@@ -96,6 +96,24 @@ export type SalesforceOpportunityOutcome = {
   closeDate: Date | null;
 };
 
+/** A Distributor or Sales Rep Agency opportunity, open or closed, for Partner Health. */
+export type SalesforcePartnerOpportunity = {
+  externalId: string;
+  accountExternalId: string;
+  accountName: string;
+  /** Raw Account.Type: "Distributor" or "Sales Rep Agency". */
+  accountType: string;
+  affiliated: boolean;
+  name: string;
+  stageName: string;
+  isWon: boolean;
+  amount: number;
+  /** Calendar dates in Mountain time, at UTC midnight. */
+  createdDate: Date | null;
+  wonDate: Date | null;
+  lastActivityDate: Date | null;
+};
+
 export type OpportunityStatusUpdate = {
   externalId: string;
   stage: OpportunityStage;
@@ -143,6 +161,9 @@ export interface SalesforceService {
 
   /** Read-only: who the app acts as, which write fields it may update, and which records it may edit. */
   checkWriteReadiness?(externalIds: string[]): Promise<SalesforceWriteReadiness>;
+
+  /** Every opportunity of a Distributor or Sales Rep Agency account, open or closed (read-only). */
+  getPartnerOpportunities(): Promise<SalesforcePartnerOpportunity[]>;
 
   getOpportunity(externalId: string): Promise<SalesforceOpportunity | null>;
 

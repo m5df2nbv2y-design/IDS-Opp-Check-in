@@ -3,7 +3,7 @@
  * value in the org — keep this map in sync rather than scattering literals.
  */
 export const ACCOUNT_TYPES = [
-  { value: "AGENCY", label: "Agency", pluralLabel: "Agencies", salesforceValue: "Agency" },
+  { value: "AGENCY", label: "Agency", pluralLabel: "Agencies", salesforceValue: "Sales Rep Agency" },
   { value: "DISTRIBUTOR", label: "Distributor", pluralLabel: "Distributors", salesforceValue: "Distributor" },
   { value: "DIRECT_CLIENT", label: "Direct Client", pluralLabel: "Direct clients", salesforceValue: "Direct Client" },
   { value: "OTHER", label: "Other", pluralLabel: "Other", salesforceValue: "Other" },
@@ -12,9 +12,11 @@ export const ACCOUNT_TYPES = [
 export type AccountType = (typeof ACCOUNT_TYPES)[number]["value"];
 
 const BY_VALUE = new Map(ACCOUNT_TYPES.map((type) => [type.value, type]));
-const BY_SALESFORCE_VALUE = new Map(
-  ACCOUNT_TYPES.map((type) => [type.salesforceValue.toLowerCase(), type]),
-);
+const BY_SALESFORCE_VALUE = new Map<string, (typeof ACCOUNT_TYPES)[number]>([
+  ...ACCOUNT_TYPES.map((type) => [type.salesforceValue.toLowerCase(), type] as const),
+  // Older mock data says "Agency"; the org's picklist value is "Sales Rep Agency".
+  ["agency", ACCOUNT_TYPES[0]],
+]);
 
 export function accountTypePluralLabel(value: string | null | undefined, count: number): string {
   const type = BY_VALUE.get(value as AccountType);
