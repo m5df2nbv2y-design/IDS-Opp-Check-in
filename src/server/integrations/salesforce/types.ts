@@ -107,11 +107,24 @@ export type SalesforcePartnerOpportunity = {
   name: string;
   stageName: string;
   isWon: boolean;
-  amount: number;
+  /** Null when Salesforce has no Amount. */
+  amount: number | null;
+  siteState: string | null;
   /** Calendar dates in Mountain time, at UTC midnight. */
   createdDate: Date | null;
   wonDate: Date | null;
   lastActivityDate: Date | null;
+};
+
+/** A Distributor or Sales Rep Agency account with its free-text territory fields. */
+export type SalesforcePartnerAccount = {
+  externalId: string;
+  name: string;
+  type: string;
+  status: string | null;
+  exclusiveTerritory: string | null;
+  nonExclusiveTerritory: string | null;
+  affiliated: boolean;
 };
 
 export type OpportunityStatusUpdate = {
@@ -164,6 +177,9 @@ export interface SalesforceService {
 
   /** Every opportunity of a Distributor or Sales Rep Agency account, open or closed (read-only). */
   getPartnerOpportunities(): Promise<SalesforcePartnerOpportunity[]>;
+
+  /** Every Distributor and Sales Rep Agency account with its territory fields (read-only). */
+  getPartnerAccounts(): Promise<SalesforcePartnerAccount[]>;
 
   getOpportunity(externalId: string): Promise<SalesforceOpportunity | null>;
 

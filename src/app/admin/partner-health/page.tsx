@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PartnerMaps } from "@/components/admin/partner-maps";
 import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, EmptyState, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDate, formatDateTime } from "@/lib/format";
@@ -33,7 +34,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
   const risk = RISK_LEVELS.find((r) => r === one("risk"));
   const sortKey = one("sort") && SORTS[one("sort")!] ? one("sort")! : "score";
 
-  const { partners, independentWinRate, asOf, syncedAt } = await getPartnerHealth();
+  const { partners, independentWinRate, states, territories, asOf, syncedAt } = await getPartnerHealth();
   const ofType = type ? partners.filter((p) => p.type === type) : partners;
   const shown = ofType.filter((p) => (!tier || p.tier === tier) && (!risk || p.riskLevel === risk)).sort(SORTS[sortKey].compare);
 
@@ -63,6 +64,8 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
         <EmptyState title="No partner data yet" body="Run Refresh from Salesforce on the Salesforce page to load Distributor and Sales Rep Agency opportunities." />
       ) : (
         <>
+          <PartnerMaps territories={territories} states={states} />
+
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {TIERS.map((t) => (
               <Link key={t} href={href({ tier: tier === t ? undefined : t })} aria-current={tier === t ? "true" : undefined} className={`rounded-card ${tier === t ? "ring-2 ring-brand" : ""}`}>

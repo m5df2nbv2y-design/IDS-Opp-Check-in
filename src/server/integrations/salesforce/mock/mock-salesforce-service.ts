@@ -8,6 +8,7 @@ import {
   type SalesforceContact,
   type SalesforceOpportunity,
   type SalesforceOpportunityOutcome,
+  type SalesforcePartnerAccount,
   type SalesforcePartnerOpportunity,
   type SalesforceProviderInfo,
   type SalesforceRep,
@@ -153,6 +154,7 @@ export class MockSalesforceService implements SalesforceService {
       const type = account.type === "Agency" ? "Sales Rep Agency" : account.type;
       let seed = [...account.externalId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
       const rand = () => ((seed = (seed * 1_103_515_245 + 12_345) >>> 0) / 2 ** 32);
+      const STATES = ["CO", "TX", "CA", "WA", "UT", "AZ", "FL", "NY", "IL", "OR", "MT", "GA"];
       const base = { accountExternalId: account.externalId, accountName: account.name, accountType: type, affiliated: false, lastActivityDate: null };
       const history = Array.from({ length: 8 + Math.floor(rand() * 20) }, (_, i): SalesforcePartnerOpportunity => {
         const createdDate = day(2019 + Math.floor(rand() * 7), Math.floor(rand() * 330));
@@ -163,7 +165,8 @@ export class MockSalesforceService implements SalesforceService {
           name: `${account.name} project ${i + 1}`,
           stageName: isWon ? "Closed Won" : "Closed Lost",
           isWon,
-          amount: Math.round(20_000 + rand() * 400_000),
+          amount: rand() < 0.05 ? null : Math.round(20_000 + rand() * 400_000),
+          siteState: STATES[Math.floor(rand() * STATES.length)],
           createdDate,
           wonDate: isWon ? new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000) : null,
         };
@@ -175,12 +178,28 @@ export class MockSalesforceService implements SalesforceService {
         stageName: o.stageName,
         isWon: false,
         amount: o.amount,
+        siteState: o.siteState ?? STATES[Math.floor(rand() * STATES.length)],
         createdDate: day(2025, Math.floor(rand() * 330)),
         wonDate: null,
         lastActivityDate: o.lastModifiedAt,
       }));
       return [...history, ...current];
     });
+  }
+
+  /** Made-up territories for the mock partners: one exclusive, the rest authorized. */
+  async getPartnerAccounts(): Promise<SalesforcePartnerAccount[]> {
+    const accounts = await prisma.mockSalesforceAccount.findMany({ where: { type: { in: ["Distributor", "Sales Rep Agency", "Agency"] } }, orderBy: { externalId: "asc" } });
+    const TERRITORIES = ["WA, OR", "CO, WY, NM", "TX, OK, AR", "CA, NV", "FL, GA, AL", "NY, NJ, PA", "IL, WI, MN"];
+    return accounts.map((account, i) => ({
+      externalId: account.externalId,
+      name: account.name,
+      type: account.type === "Agency" ? "Sales Rep Agency" : account.type,
+      status: i === 0 ? "Exclusive" : "Authorized",
+      exclusiveTerritory: i === 0 ? "UT, ID" : null,
+      nonExclusiveTerritory: TERRITORIES[i % TERRITORIES.length],
+      affiliated: false,
+    }));
   }
 
   async getOpportunity(externalId: string): Promise<SalesforceOpportunity | null> {

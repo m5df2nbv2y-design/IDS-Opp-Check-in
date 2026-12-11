@@ -44,7 +44,8 @@ export type PartnerOpportunityInput = {
   createdDate: Date | null;
   /** close_date__c, "close won date". */
   wonDate: Date | null;
-  amount: number;
+  /** Null when Salesforce has no Amount; counted as 0. */
+  amount: number | null;
   stageName: string;
   isWon: boolean;
   lastActivityDate: Date | null;
@@ -146,7 +147,7 @@ export function scorePartners(rows: PartnerOpportunityInput[], asOf: Date): Scor
       const open = acc.rows.filter((r) => r.stageName.trim() !== "" && !isClosedStage(r.stageName));
       const openAges = open.map((r) => days(r.createdDate!, asOf));
       const medianDuration = median(dated.map((d) => d.days));
-      const wonAmount = wonRows.reduce((s, r) => s + r.amount, 0);
+      const wonAmount = wonRows.reduce((s, r) => s + (r.amount ?? 0), 0);
       return {
         acc,
         opportunities: acc.rows.length,
@@ -163,7 +164,7 @@ export function scorePartners(rows: PartnerOpportunityInput[], asOf: Date): Scor
         durationEligible: yearly.length >= 3 && dated.length >= 10,
         revenueDays: medianDuration === null ? null : wonAmount * medianDuration,
         openCount: open.length,
-        openAmount: open.reduce((s, r) => s + r.amount, 0),
+        openAmount: open.reduce((s, r) => s + (r.amount ?? 0), 0),
         averageOpenAge: openAges.length ? openAges.reduce((s, a) => s + a, 0) / openAges.length : null,
         oldestOpenAge: openAges.length ? Math.max(...openAges) : null,
         recentOpenActivity: open.some((r) => r.lastActivityDate && days(r.lastActivityDate, asOf) <= C.recentActivityDays),

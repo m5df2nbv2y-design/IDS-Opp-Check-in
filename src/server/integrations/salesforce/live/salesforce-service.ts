@@ -10,6 +10,7 @@ import {
   type SalesforceContact,
   type SalesforceOpportunity,
   type SalesforceOpportunityOutcome,
+  type SalesforcePartnerAccount,
   type SalesforcePartnerOpportunity,
   type SalesforceProviderInfo,
   type SalesforceRep,
@@ -267,12 +268,13 @@ export class LiveSalesforceService implements SalesforceService {
     // integration user would reject the whole query, so each is asked for only when visible.
     const [oppFields, accountFields] = await Promise.all([this.visibleFields("Opportunity"), this.visibleFields("Account")]);
     const wonField = oppFields.has("close_date__c");
+    const siteField = oppFields.has("Site_State__c");
     const affiliateField = accountFields.has("Playcore_Affiliate__c");
     if (!wonField || !affiliateField) {
       console.warn(`[salesforce] partner health fields not visible:${wonField ? "" : " Opportunity.close_date__c"}${affiliateField ? "" : " Account.Playcore_Affiliate__c"}`);
     }
     const rows = await this.query<PartnerOpportunityRow>(
-      `SELECT Id, Name, StageName, IsWon, Amount, CreatedDate, LastActivityDate, AccountId, Account.Name, Account.Type${wonField ? ", close_date__c" : ""}${affiliateField ? ", Account.Playcore_Affiliate__c" : ""}
+      `SELECT Id, Name, StageName, IsWon, Amount, CreatedDate, LastActivityDate, AccountId, Account.Name, Account.Type${wonField ? ", close_date__c" : ""}${siteField ? ", Site_State__c" : ""}${affiliateField ? ", Account.Playcore_Affiliate__c" : ""}
        FROM Opportunity WHERE Account.Type IN ('Distributor', 'Sales Rep Agency')`,
     );
     return rows.map((row) => ({
@@ -284,10 +286,30 @@ export class LiveSalesforceService implements SalesforceService {
       name: row.Name,
       stageName: row.StageName ?? "",
       isWon: row.IsWon === true,
-      amount: row.Amount ?? 0,
+      amount: row.Amount ?? null,
+      siteState: row.Site_State__c?.trim() || null,
       createdDate: mountainDay(row.CreatedDate),
       wonDate: calendarDay(row.close_date__c),
       lastActivityDate: calendarDay(row.LastActivityDate),
+    }));
+  }
+
+  async getPartnerAccounts(): Promise<SalesforcePartnerAccount[]> {
+    // Territory fields are custom; each is asked for only when the integration user can see it.
+    const visible = await this.visibleFields("Account");
+    const optional = ["Rep_Status__c", "Rep_Territory__c", "non_exclusive_terriotry__c", "Playcore_Affiliate__c"].filter((f) => visible.has(f));
+    if (optional.length < 4) console.warn(`[salesforce] partner territory fields not visible: ${["Rep_Status__c", "Rep_Territory__c", "non_exclusive_terriotry__c", "Playcore_Affiliate__c"].filter((f) => !visible.has(f)).join(", ")}`);
+    const rows = await this.query<PartnerAccountRow>(
+      `SELECT Id, Name, Type${optional.map((f) => `, ${f}`).join("")} FROM Account WHERE Type IN ('Distributor', 'Sales Rep Agency')`,
+    );
+    return rows.map((row) => ({
+      externalId: row.Id,
+      name: row.Name,
+      type: row.Type ?? "",
+      status: row.Rep_Status__c ?? null,
+      exclusiveTerritory: row.Rep_Territory__c?.trim() || null,
+      nonExclusiveTerritory: row.non_exclusive_terriotry__c?.trim() || null,
+      affiliated: row.Playcore_Affiliate__c === true,
     }));
   }
 
@@ -692,8 +714,19 @@ type PartnerOpportunityRow = {
   CreatedDate: string | null;
   LastActivityDate: string | null;
   close_date__c?: string | null;
+  Site_State__c?: string | null;
   AccountId: string;
   Account: { Name: string; Type: string | null; Playcore_Affiliate__c?: boolean | null } | null;
+};
+
+type PartnerAccountRow = {
+  Id: string;
+  Name: string;
+  Type: string | null;
+  Rep_Status__c?: string | null;
+  Rep_Territory__c?: string | null;
+  non_exclusive_terriotry__c?: string | null;
+  Playcore_Affiliate__c?: boolean | null;
 };
 
 /** A Salesforce date ("2026-11-17") as that calendar day at UTC midnight. */

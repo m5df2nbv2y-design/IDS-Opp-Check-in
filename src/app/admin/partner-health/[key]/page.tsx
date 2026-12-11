@@ -109,7 +109,7 @@ export default async function PartnerDetailPage({ params }: PageProps<"/admin/pa
                 <tr key={o.externalId} className={counted ? "" : "text-muted"}>
                   <td className="px-5 py-2.5 font-medium">{o.name}</td>
                   <td className="py-2.5 pr-4">{o.stageName}</td>
-                  <td className="py-2.5 pr-4 text-right tabular-nums">{formatAmount(o.amount)}</td>
+                  <td className="py-2.5 pr-4 text-right tabular-nums">{o.amount === null ? "—" : formatAmount(o.amount)}</td>
                   <td className="py-2.5 pr-4 tabular-nums">{formatDate(o.createdDate)}</td>
                   <td className="py-2.5 pr-4 tabular-nums">{o.wonDate ? formatDate(o.wonDate) : "—"}</td>
                   <td className="py-2.5 pr-4 text-right tabular-nums">{age === null ? "—" : `${age}${o.isOpen ? " open" : ""}`}</td>

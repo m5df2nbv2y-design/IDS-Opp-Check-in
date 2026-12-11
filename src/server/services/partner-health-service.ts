@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db";
 import { scorePartners, type PartnerOpportunityInput } from "@/lib/partner-scorecard";
+import { rankStates } from "@/lib/state-rankings";
+import { partnerTerritories } from "@/lib/territories";
 import { getSalesforceService } from "@/server/integrations/salesforce";
 
 /**
@@ -8,7 +10,8 @@ import { getSalesforceService } from "@/server/integrations/salesforce";
  * one transaction keeps it simple and never leaves it half-written.
  */
 export async function syncPartnerOpportunities(): Promise<number> {
-  const rows = await getSalesforceService().getPartnerOpportunities();
+  const salesforce = getSalesforceService();
+  const [rows, accounts] = await Promise.all([salesforce.getPartnerOpportunities(), salesforce.getPartnerAccounts()]);
   const unique = [...new Map(rows.map((row) => [row.externalId, row])).values()];
   const syncedAt = new Date();
   // 1,000 rows a statement keeps each insert well under Postgres's 65,535 bind-parameter limit.
@@ -16,6 +19,8 @@ export async function syncPartnerOpportunities(): Promise<number> {
   await prisma.$transaction([
     prisma.partnerOpportunity.deleteMany(),
     ...chunks.map((chunk) => prisma.partnerOpportunity.createMany({ data: chunk.map((row) => ({ ...row, syncedAt })) })),
+    prisma.partnerAccount.deleteMany(),
+    prisma.partnerAccount.createMany({ data: [...new Map(accounts.map((a) => [a.externalId, { ...a, syncedAt }])).values()] }),
   ]);
   return unique.length;
 }
@@ -26,7 +31,7 @@ export function mountainToday(now = new Date()): Date {
   return new Date(`${day}T00:00:00Z`);
 }
 
-async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string })[]; syncedAt: Date | null }> {
+async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null }> {
   const rows = await prisma.partnerOpportunity.findMany();
   const inputs = rows.map((row) => ({ ...row, accountKey: row.accountExternalId }));
   const syncedAt = rows.reduce<Date | null>((latest, row) => (!latest || row.syncedAt > latest ? row.syncedAt : latest), null);
@@ -36,7 +41,8 @@ async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name
 export async function getPartnerHealth() {
   const { inputs, syncedAt } = await loadInputs();
   const asOf = mountainToday();
-  return { ...scorePartners(inputs, asOf), asOf, syncedAt };
+  const accounts = await prisma.partnerAccount.findMany();
+  return { ...scorePartners(inputs, asOf), states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */
