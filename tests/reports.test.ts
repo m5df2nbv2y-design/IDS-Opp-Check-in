@@ -1,4 +1,21 @@
+import { inflateSync } from "node:zlib";
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
+
+/** The text drawn in a pdf-lib PDF: inflates each content stream and decodes its hex strings. */
+function pdfText(pdf: Uint8Array): string {
+  const raw = Buffer.from(pdf).toString("latin1");
+  const parts: string[] = [];
+  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
+    let body: string;
+    try {
+      body = inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
+    } catch {
+      body = match[1];
+    }
+    for (const hex of body.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) parts.push(Buffer.from(hex[1], "hex").toString("latin1"));
+  }
+  return parts.join("\n");
+}
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
@@ -159,18 +176,6 @@ describe("the reporting snapshot", () => {
     expect(row.responseStage).not.toBeNull();
   });
 
-  it("lists opportunities needing attention with a reason", async () => {
-    const report = await buildPipelineReport();
-    const unresolved = await prisma.opportunity.count({
-      where: { isOpen: true, resolutionStatus: { not: "RESOLVED" } },
-    });
-
-    expect(report.attention.length).toBe(Math.min(unresolved, 15));
-    for (const row of report.attention) {
-      expect(row.reason.length).toBeGreaterThan(0);
-      expect(row.account.length).toBeGreaterThan(0);
-    }
-  });
 });
 
 describe("both exports render from the one snapshot", () => {
@@ -187,6 +192,28 @@ describe("both exports render from the one snapshot", () => {
 
     expect(header).toBe("%PDF-");
     expect(pdf.byteLength).toBeGreaterThan(2000);
+  });
+
+  it("carries every Measurement metric, and no Needs attention section", async () => {
+    const text = pdfText(await renderExecutiveBrief(await buildPipelineReport()));
+    for (const heading of [
+      "EXECUTIVE SUMMARY",
+      "INTERVENTION",
+      "WHAT CHECK-INS ACHIEVED",
+      "BEFORE AND AFTER BY STAGE",
+      "OUTCOME OBSERVED AFTER CONTACT",
+      "TIME TO COMPLETE",
+      "OPEN PIPELINE BY STAGE",
+      "OBSERVATION HISTORY",
+      "PIPELINE BY SALES REP",
+      "WHAT THE CUSTOMERS TOLD US",
+    ]) {
+      expect(text, heading).toContain(heading);
+    }
+    for (const metric of ["Written to Salesforce", "Moved forward", "Typical time in the check-in", "Open pipeline", "Closed Won"]) {
+      expect(text, metric).toContain(metric);
+    }
+    expect(text).not.toMatch(/REQUIRING ATTENTION|NEEDS ATTENTION/i);
   });
 
   it("prints every page on IDS letterhead", async () => {

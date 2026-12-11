@@ -104,3 +104,17 @@ export function formatDuration(ms: number | null | undefined): string {
   const days = Math.round((ms / 86_400_000) * 10) / 10;
   return `${days} ${days === 1 ? "day" : "days"}`;
 }
+
+/** A change in dollars with its sign: "+$1.2M", "−$300K", "$0". */
+export function signedAmount(change: number): string {
+  if (change === 0) return "$0";
+  return `${change > 0 ? "+" : "−"}${formatCompactAmount(Math.abs(change))}`;
+}
+
+/** A percent change with its sign, one decimal under 10%: "+50%", "−4.2%". "—" when there was no base. */
+export function signedPercent(change: number | null): string {
+  if (change === null) return "—";
+  const rounded = Math.abs(change) < 10 ? Math.round(Math.abs(change) * 10) / 10 : Math.round(Math.abs(change));
+  if (rounded === 0) return "0%";
+  return `${change > 0 ? "+" : "−"}${rounded}%`;
+}

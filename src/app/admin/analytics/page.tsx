@@ -9,7 +9,7 @@ import {
   SyncStatusBadge,
   ValueTile,
 } from "@/components/ui/primitives";
-import { formatAmount, formatCompactAmount, formatDateTime, formatDuration, formatShortDate, pluralize } from "@/lib/format";
+import { formatAmount, formatCompactAmount, formatDateTime, formatDay, formatDuration, formatShortDate, pluralize, signedAmount, signedPercent } from "@/lib/format";
 import { stageLabel, stageListHref } from "@/lib/stages";
 import {
   getCampaignAnalytics,
@@ -288,6 +288,55 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
               value is claimed as caused by the check-in.
             </p>
           </Panel>
+
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-[15px] font-semibold text-ink">
+                Before and after by stage <span className="font-normal text-muted">· {analytics.campaignName}</span>
+              </h2>
+              <p className="mt-1 max-w-3xl text-[12px] text-muted">
+                The {analytics.contactedCount.toLocaleString("en-US")} contacted opportunities: their stage and amount when the check-in was sent
+                ({formatDay(analytics.launchedAt)}), against where each stands in Salesforce now, while the check-in is still in progress.
+              </p>
+            </div>
+            <Card className="overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                    <th className="px-5 py-2.5 font-semibold">Stage</th>
+                    <th className="py-2.5 pr-4 text-right font-semibold">At launch</th>
+                    <th className="py-2.5 pr-4 text-right font-semibold">Now</th>
+                    <th className="py-2.5 pr-4 text-right font-semibold">$ change</th>
+                    <th className="py-2.5 pr-5 text-right font-semibold">% change</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {[...analytics.stageBeforeAfter.rows, analytics.stageBeforeAfter.open].map((row) => {
+                    const total = row.stage === "OPEN";
+                    return (
+                      <tr key={row.stage} className={total ? "border-t-2 border-line font-semibold" : ""}>
+                        <td className="px-5 py-2.5 text-ink">{row.label}</td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          <span className="text-ink">{formatCompactAmount(row.beforeValue)}</span>{" "}
+                          <span className="text-[12px] font-normal text-muted">· {row.beforeCount.toLocaleString("en-US")}</span>
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums">
+                          <span className="text-ink">{formatCompactAmount(row.nowValue)}</span>{" "}
+                          <span className="text-[12px] font-normal text-muted">· {row.nowCount.toLocaleString("en-US")}</span>
+                        </td>
+                        <td className="py-2.5 pr-4 text-right tabular-nums text-ink">{signedAmount(row.valueChange)}</td>
+                        <td className="py-2.5 pr-5 text-right tabular-nums text-ink">{signedPercent(row.percentChange)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </Card>
+            <p className="max-w-3xl text-[12px] text-muted">
+              Amounts show value · opportunities. Now is each opportunity&apos;s current Salesforce stage and amount (Closed Won and Closed Lost
+              from Salesforce), so it moves as answers are written and as the team updates records. — means nothing was in that stage at launch.
+            </p>
+          </section>
 
           <section className="space-y-3">
             <h2 className="text-[15px] font-semibold text-ink">
