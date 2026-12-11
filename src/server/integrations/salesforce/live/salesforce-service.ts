@@ -10,6 +10,7 @@ import {
   type SalesforceContact,
   type SalesforceOpportunity,
   type SalesforceOpportunityOutcome,
+  type SalesforcePartnerOpportunity,
   type SalesforceProviderInfo,
   type SalesforceRep,
   type SalesforceService,
@@ -259,6 +260,45 @@ export class LiveSalesforceService implements SalesforceService {
       console.warn(`[salesforce] site location fields not visible: ${SITE_FIELDS.filter((name) => !visible.includes(name)).join(", ")}`);
     }
     return visible.length ? soql.replace("AccountId, Account.Name,", `${visible.join(", ")}, AccountId, Account.Name,`) : soql;
+  }
+
+  async getPartnerOpportunities(): Promise<SalesforcePartnerOpportunity[]> {
+    // close_date__c and Playcore_Affiliate__c are custom; a field hidden from the
+    // integration user would reject the whole query, so each is asked for only when visible.
+    const [oppFields, accountFields] = await Promise.all([this.visibleFields("Opportunity"), this.visibleFields("Account")]);
+    const wonField = oppFields.has("close_date__c");
+    const affiliateField = accountFields.has("Playcore_Affiliate__c");
+    if (!wonField || !affiliateField) {
+      console.warn(`[salesforce] partner health fields not visible:${wonField ? "" : " Opportunity.close_date__c"}${affiliateField ? "" : " Account.Playcore_Affiliate__c"}`);
+    }
+    const rows = await this.query<PartnerOpportunityRow>(
+      `SELECT Id, Name, StageName, IsWon, Amount, CreatedDate, LastActivityDate, AccountId, Account.Name, Account.Type${wonField ? ", close_date__c" : ""}${affiliateField ? ", Account.Playcore_Affiliate__c" : ""}
+       FROM Opportunity WHERE Account.Type IN ('Distributor', 'Sales Rep Agency')`,
+    );
+    return rows.map((row) => ({
+      externalId: row.Id,
+      accountExternalId: row.AccountId,
+      accountName: row.Account?.Name ?? "",
+      accountType: row.Account?.Type ?? "",
+      affiliated: row.Account?.Playcore_Affiliate__c === true,
+      name: row.Name,
+      stageName: row.StageName ?? "",
+      isWon: row.IsWon === true,
+      amount: row.Amount ?? 0,
+      createdDate: mountainDay(row.CreatedDate),
+      wonDate: calendarDay(row.close_date__c),
+      lastActivityDate: calendarDay(row.LastActivityDate),
+    }));
+  }
+
+  private async visibleFields(sobject: string): Promise<Set<string>> {
+    try {
+      const response = await this.readWithRetry((auth) => `${auth.instanceUrl}/services/data/${API_VERSION}/sobjects/${sobject}/describe`);
+      const described = (await response.json()) as { fields?: { name: string }[] };
+      return new Set(described.fields?.map((field) => field.name));
+    } catch {
+      return new Set();
+    }
   }
 
   async getOpportunity(externalId: string): Promise<SalesforceOpportunity | null> {
@@ -641,6 +681,31 @@ export class LiveSalesforceService implements SalesforceService {
       primaryContactExternalId: row.OpportunityContactRoles?.records?.[0]?.ContactId ?? null,
     };
   }
+}
+
+type PartnerOpportunityRow = {
+  Id: string;
+  Name: string;
+  StageName: string | null;
+  IsWon: boolean | null;
+  Amount: number | null;
+  CreatedDate: string | null;
+  LastActivityDate: string | null;
+  close_date__c?: string | null;
+  AccountId: string;
+  Account: { Name: string; Type: string | null; Playcore_Affiliate__c?: boolean | null } | null;
+};
+
+/** A Salesforce date ("2026-11-17") as that calendar day at UTC midnight. */
+function calendarDay(value: string | null | undefined): Date | null {
+  return value ? new Date(`${value.slice(0, 10)}T00:00:00Z`) : null;
+}
+
+/** A Salesforce datetime as the Mountain-time calendar day, the date IDS sees in reports. */
+function mountainDay(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+  return calendarDay(day);
 }
 
 type SalesforceOpportunityRow = {

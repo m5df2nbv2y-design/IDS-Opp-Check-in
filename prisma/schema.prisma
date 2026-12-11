@@ -466,6 +466,31 @@ model OpportunitySignal {
   @@index([accountId])
 }
 
+/// Every opportunity of a Distributor or Sales Rep Agency, open or closed, read
+/// on each Salesforce refresh and replaced wholesale. Feeds Partner Health (the
+/// controller's Five-Factor Partner Scorecard); not tied to any campaign.
+model PartnerOpportunity {
+  externalId        String    @id
+  accountExternalId String
+  accountName       String
+  /// Raw Salesforce Account.Type: "Distributor" or "Sales Rep Agency".
+  accountType       String
+  /// Account.Playcore_Affiliate__c.
+  affiliated        Boolean   @default(false)
+  name              String
+  stageName         String
+  isWon             Boolean   @default(false)
+  amount            Float
+  /// Calendar dates (Mountain time) stored at UTC midnight.
+  createdDate       DateTime?
+  /// close_date__c, "close won date".
+  wonDate           DateTime?
+  lastActivityDate  DateTime?
+  syncedAt          DateTime  @default(now())
+
+  @@index([accountExternalId])
+}
+
 // ---------------------------------------------------------------------------
 // Mock Salesforce org.
 //
@@ -484,7 +509,7 @@ model MockSalesforceUser {
 model MockSalesforceAccount {
   externalId String  @id
   name       String
-  /// Salesforce Account.Type picklist value, e.g. "Agency", "Distributor".
+  /// Salesforce Account.Type picklist value, e.g. "Sales Rep Agency", "Distributor".
   type       String
   isActive   Boolean @default(true)
 }

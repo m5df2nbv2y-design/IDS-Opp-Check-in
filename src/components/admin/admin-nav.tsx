@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/admin/organizations", label: "Organizations" },
   { href: "/admin/outbox", label: "Outbox" },
   { href: "/admin/analytics", label: "Measurement" },
+  { href: "/admin/partner-health", label: "Partner Health" },
   { href: "/admin/audit", label: "Audit trail" },
   { href: "/admin/salesforce", label: "Salesforce" },
 ];

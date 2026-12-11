@@ -8,6 +8,7 @@ import {
   type SalesforceContact,
   type SalesforceOpportunity,
   type SalesforceOpportunityOutcome,
+  type SalesforcePartnerOpportunity,
   type SalesforceProviderInfo,
   type SalesforceRep,
   type SalesforceService,
@@ -137,6 +138,48 @@ export class MockSalesforceService implements SalesforceService {
         return [];
       }
       return [mapped];
+    });
+  }
+
+  /**
+   * The mock org keeps no closed history, so each partner gets a deterministic
+   * made-up one (seeded by its id) on top of its real open opportunities.
+   */
+  async getPartnerOpportunities(): Promise<SalesforcePartnerOpportunity[]> {
+    const accounts = await prisma.mockSalesforceAccount.findMany({ where: { type: { in: ["Distributor", "Sales Rep Agency", "Agency"] } } });
+    const open = await prisma.mockSalesforceOpportunity.findMany({ where: { isClosed: false, accountExternalId: { in: accounts.map((a) => a.externalId) } } });
+    const day = (y: number, d: number) => new Date(Date.UTC(y, 0, 1) + d * 86_400_000);
+    return accounts.flatMap((account) => {
+      const type = account.type === "Agency" ? "Sales Rep Agency" : account.type;
+      let seed = [...account.externalId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const rand = () => ((seed = (seed * 1_103_515_245 + 12_345) >>> 0) / 2 ** 32);
+      const base = { accountExternalId: account.externalId, accountName: account.name, accountType: type, affiliated: false, lastActivityDate: null };
+      const history = Array.from({ length: 8 + Math.floor(rand() * 20) }, (_, i): SalesforcePartnerOpportunity => {
+        const createdDate = day(2019 + Math.floor(rand() * 7), Math.floor(rand() * 330));
+        const isWon = rand() < 0.2 + rand() * 0.3;
+        return {
+          ...base,
+          externalId: `${account.externalId}-h${i}`,
+          name: `${account.name} project ${i + 1}`,
+          stageName: isWon ? "Closed Won" : "Closed Lost",
+          isWon,
+          amount: Math.round(20_000 + rand() * 400_000),
+          createdDate,
+          wonDate: isWon ? new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000) : null,
+        };
+      });
+      const current = open.filter((o) => o.accountExternalId === account.externalId).map((o): SalesforcePartnerOpportunity => ({
+        ...base,
+        externalId: o.externalId,
+        name: o.name,
+        stageName: o.stageName,
+        isWon: false,
+        amount: o.amount,
+        createdDate: day(2025, Math.floor(rand() * 330)),
+        wonDate: null,
+        lastActivityDate: o.lastModifiedAt,
+      }));
+      return [...history, ...current];
     });
   }
 
