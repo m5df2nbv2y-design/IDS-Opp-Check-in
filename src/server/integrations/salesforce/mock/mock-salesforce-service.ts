@@ -305,6 +305,8 @@ export class MockSalesforceService implements SalesforceService {
       // The mock org keeps its own modification stamp, surfaced like the live
       // LastModifiedDate so the dashboard has something real to order by.
       lastModifiedDate: record.lastModifiedAt ?? null,
+      // Made-up but stable activity ages, so the mock dashboard shows every focus group.
+      lastActivityDate: mockLastActivity(record.externalId),
       siteCity: record.siteCity ?? null,
       siteState: record.siteState ?? null,
       url: `${MOCK_INSTANCE_URL}/lightning/r/Opportunity/${record.externalId}/view`,
@@ -313,4 +315,12 @@ export class MockSalesforceService implements SalesforceService {
       primaryContactExternalId: record.contactExternalId,
     };
   }
+}
+
+function mockLastActivity(externalId: string): Date | null {
+  const hash = [...externalId].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const daysAgo = [5, 30, 140, 250, 500, -1][hash % 6];
+  if (daysAgo < 0) return null;
+  const today = new Date(new Date().toISOString().slice(0, 10) + "T00:00:00Z");
+  return new Date(today.getTime() - daysAgo * 86_400_000);
 }

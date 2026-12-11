@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { scorePartners, type PartnerOpportunityInput } from "@/lib/partner-scorecard";
+import { mountainToday } from "@/lib/focus";
 import { rankStates } from "@/lib/state-rankings";
 import { partnerTerritories } from "@/lib/territories";
 import { getSalesforceService } from "@/server/integrations/salesforce";
@@ -26,10 +27,7 @@ export async function syncPartnerOpportunities(): Promise<number> {
 }
 
 /** Today as a Mountain-time calendar day at UTC midnight, matching the stored dates. */
-export function mountainToday(now = new Date()): Date {
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  return new Date(`${day}T00:00:00Z`);
-}
+export { mountainToday };
 
 async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null }> {
   const rows = await prisma.partnerOpportunity.findMany();

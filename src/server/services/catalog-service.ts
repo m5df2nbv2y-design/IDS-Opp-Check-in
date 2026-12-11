@@ -158,6 +158,7 @@ export async function refreshCatalogFromSalesforce(
       closeDate: opportunity.closeDate,
       salesforceCreatedAt: opportunity.createdDate ?? null,
       salesforceLastModifiedAt: opportunity.lastModifiedDate ?? null,
+      salesforceLastActivityAt: opportunity.lastActivityDate ?? null,
       siteCity: opportunity.siteCity ?? null,
       siteState: opportunity.siteState ?? null,
       isOpen: true,

@@ -59,6 +59,8 @@ export type SalesforceOpportunity = {
   siteState?: string | null;
   /** Salesforce Opportunity.LastModifiedDate. Null when unknown. */
   lastModifiedDate?: Date | null;
+  /** Salesforce Opportunity.LastActivityDate (a calendar day). Null when no activity is logged. */
+  lastActivityDate?: Date | null;
   url: string;
   /** OwnerId — the internal IDS rep. */
   ownerExternalId: string;
