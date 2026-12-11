@@ -30,13 +30,36 @@ describe("partnerTerritories", () => {
       account("AB Creative", "Exclusive", "Removed MO, KS, NE and IA", null),
       account("Bell & McCoy", "Unauthorized", "TX, AR", null),
       account("Highwire", "Authorized", null, "WA, AK, HI"),
-    ]);
+    ], []);
     expect(map.states.WA).toEqual({ exclusive: ["Northwest Playgrounds"], authorized: ["Highwire"] });
     expect(map.states.ID).toEqual({ exclusive: [], authorized: ["Northwest Playgrounds"] });
     expect(map.states.MO).toBeUndefined();
     expect(map.states.TX).toBeUndefined();
     expect(map.inactive).toBe(1);
     expect(map.noTerritory.map((a) => a.name)).toEqual(["AB Creative"]);
+    expect(map.differences).toEqual([]);
+  });
+
+  it("maps signed agreements over Salesforce and lists where they disagree", () => {
+    const agreements = [
+      { account: "AB Creative", exclusive: ["MO", "KS", "IA"], nonExclusive: ["NE", "OK"], source: "2025 agreement" },
+      { account: "Zoom Rec", exclusive: [], nonExclusive: ["CA", "AZ"], source: "current template" },
+      { account: "Playspace Designs", exclusive: ["UT"], nonExclusive: ["AZ"], source: "2024 letter" },
+      { account: "Gone Rep", exclusive: [], nonExclusive: ["VT"], source: "letter" },
+    ];
+    const map = partnerTerritories([
+      account("AB Creative", "Exclusive", "Removed MO, KS, NE and IA", null),
+      account("Zoom Recreation", "Unauthorized", null, "CA, AZ"),
+      account("Playspace Designs", "Exclusive", "UT", "AZ, NV"),
+    ], agreements);
+    expect(map.states.MO).toEqual({ exclusive: ["AB Creative"], authorized: [] });
+    expect(map.states.OK).toEqual({ exclusive: [], authorized: ["AB Creative"] });
+    expect(map.states.CA).toEqual({ exclusive: [], authorized: ["Zoom Recreation"] });
+    // Salesforce's extra non-exclusive state is kept.
+    expect(map.states.NV).toEqual({ exclusive: [], authorized: ["Playspace Designs"] });
+    expect(map.states.VT).toEqual({ exclusive: [], authorized: ["Gone Rep"] });
+    expect(map.inactive).toBe(0);
+    expect(map.differences.map((d) => d.name)).toEqual(["AB Creative", "Zoom Recreation", "Gone Rep"]);
   });
 });
 

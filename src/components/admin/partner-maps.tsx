@@ -2,6 +2,7 @@ import { MapLegend, UsMap, type StateFill } from "@/components/admin/us-map";
 import { Panel } from "@/components/ui/primitives";
 import { formatCompactAmount } from "@/lib/format";
 import type { StateClass, StateRanking } from "@/lib/state-rankings";
+import { EXCLUSIVITY_TERMS, NATIONAL_DISTRIBUTORS, REP_AGREEMENTS_AS_OF } from "@/lib/rep-agreements";
 import { parseStates, type TerritoryMap } from "@/lib/territories";
 import { US_STATES } from "@/lib/us-states";
 
@@ -87,7 +88,24 @@ export function PartnerMaps({ territories, states }: { territories: TerritoryMap
             {territories.noTerritory.length ? (
               <p><span className="font-medium text-ink">Active, no US territory recorded:</span> {territories.noTerritory.map((a) => a.name).join(", ")}</p>
             ) : null}
-            <p>Active partners only (Rep Status Exclusive or Authorized), from the Exclusive Territory and non-exclusive territory fields in Salesforce; {territories.inactive} others (Unauthorized, Potential, Taboo, archive or blank) are not shown. Hover a state for names.</p>
+            <p><span className="font-medium text-ink">To keep exclusivity:</span> {EXCLUSIVITY_TERMS}.</p>
+            <p>
+              <span className="font-medium text-ink">National distributors</span> ({NATIONAL_DISTRIBUTORS.join(", ")}) may sell the IDS items in their own catalog in every territory, exclusive ones included.
+            </p>
+            {territories.differences.length ? (
+              <div className="rounded-md bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
+                <p className="font-medium text-ink">Salesforce differs from the signed agreements (the map follows the agreements):</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {territories.differences.map((d) => (
+                    <li key={`${d.name}-${d.note}`}><span className="text-ink">{d.name}</span>: {d.note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <p>
+              From signed agreements and authorization letters (Distribution &amp; Rep Framework, {REP_AGREEMENTS_AS_OF}) plus the Exclusive Territory and non-exclusive territory fields in Salesforce for active partners
+              (Rep Status Exclusive or Authorized); {territories.inactive} others (Unauthorized, Potential, Taboo, archive or blank, no agreement on file) are not shown. Hover a state for names.
+            </p>
           </div>
         </div>
       </Panel>
