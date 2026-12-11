@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { isClosedStage, OPEN_PIPELINE_STAGES } from "@/lib/stages";
+import { isClosedStage, OPEN_PIPELINE_STAGES, stageLabel } from "@/lib/stages";
 
 /**
  * The minimum evidence needed to show that the system measures intervention and
@@ -102,6 +102,9 @@ export type CampaignAnalytics = {
   withheldCount: number;
   movements: MovementRow[];
   completion: CompletionTimes;
+  /** When the campaign went out: the "before" in stageBeforeAfter. */
+  launchedAt: Date;
+  stageBeforeAfter: StageBeforeAfter;
 };
 
 type Tally = { count: number; value: number };
@@ -204,6 +207,69 @@ export function completionTimes(
   };
 }
 
+export type StageChangeRow = {
+  stage: string;
+  label: string;
+  beforeCount: number;
+  beforeValue: number;
+  nowCount: number;
+  nowValue: number;
+  valueChange: number;
+  /** Null when nothing was in this stage at launch: there is no base to compare with. */
+  percentChange: number | null;
+};
+
+export type StageBeforeAfter = {
+  rows: StageChangeRow[];
+  /** The open stages added together. */
+  open: StageChangeRow;
+};
+
+/** Every stage shown, in sales order; Closed Won only ever comes from Salesforce. */
+const BEFORE_AFTER_STAGES = [
+  ...OPEN_PIPELINE_STAGES.map((stage) => ({ stage: stage.value as string, label: stage.label as string })),
+  { stage: "CLOSED_WON", label: "Closed Won" },
+  { stage: "CLOSED_LOST", label: stageLabel("CLOSED_LOST") },
+];
+const UNREAD_CLOSED = { stage: "CLOSED", label: "Closed, outcome not read yet" };
+
+function changeRow(stage: string, label: string, before: { amount: number }[], now: { amount: number }[]): StageChangeRow {
+  const total = (rows: { amount: number }[]) => rows.reduce((sum, row) => sum + row.amount, 0);
+  const beforeValue = total(before);
+  const nowValue = total(now);
+  return {
+    stage,
+    label,
+    beforeCount: before.length,
+    beforeValue,
+    nowCount: now.length,
+    nowValue,
+    valueChange: nowValue - beforeValue,
+    percentChange: beforeValue > 0 ? ((nowValue - beforeValue) / beforeValue) * 100 : null,
+  };
+}
+
+/** Each contacted opportunity's stage and amount at launch against where it stands today. */
+export function stageBeforeAfter(rows: { before: { stage: string; amount: number }; now: { stage: string; amount: number } }[]): StageBeforeAfter {
+  const stages = rows.some((row) => row.now.stage === UNREAD_CLOSED.stage) ? [...BEFORE_AFTER_STAGES, UNREAD_CLOSED] : BEFORE_AFTER_STAGES;
+  const isOpen = (stage: string) => OPEN_PIPELINE_STAGES.some((open) => open.value === stage);
+  return {
+    rows: stages.map(({ stage, label }) =>
+      changeRow(stage, label, rows.filter((row) => row.before.stage === stage).map((row) => row.before), rows.filter((row) => row.now.stage === stage).map((row) => row.now)),
+    ),
+    open: changeRow("OPEN", "Open pipeline", rows.filter((row) => isOpen(row.before.stage)).map((row) => row.before), rows.filter((row) => isOpen(row.now.stage)).map((row) => row.now)),
+  };
+}
+
+/** Where an opportunity stands today: its open stage, or how it closed (CLOSED when Salesforce closed it and the outcome is not read yet). */
+export function stageNow(opportunity: { currentStage: string; amount: number; isOpen: boolean; isWon: boolean | null; finalAmount: number | null }): { stage: string; amount: number } {
+  if (opportunity.isOpen) return { stage: opportunity.currentStage, amount: opportunity.amount };
+  const amount = opportunity.finalAmount ?? opportunity.amount;
+  if (opportunity.isWon === true) return { stage: "CLOSED_WON", amount };
+  if (opportunity.isWon === false || isClosedStage(opportunity.currentStage)) return { stage: "CLOSED_LOST", amount };
+  return { stage: "CLOSED", amount };
+}
+
 /** Everything the campaign story needs, in one pass. */
 export async function getCampaignAnalytics(campaignId: string): Promise<CampaignAnalytics | null> {
   const campaign = await prisma.campaign.findUnique({ where: { id: campaignId } });
@@ -216,7 +282,10 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
 
   const items = await prisma.checkInOpportunity.findMany({
     where: { recipient: { campaignId } },
-    include: { recipient: { include: { contact: { include: { account: true } } } } },
+    include: {
+      recipient: { include: { contact: { include: { account: true } } } },
+      opportunity: { select: { currentStage: true, amount: true, isOpen: true, isWon: true, finalAmount: true } },
+    },
     orderBy: { amount: "desc" },
   });
 
@@ -257,6 +326,14 @@ export async function getCampaignAnalytics(campaignId: string): Promise<Campaign
     confirmedNoChangeCount: noChange.length,
     confirmedNoChangeValue: sum(noChange),
     withheldCount: items.filter((item) => item.syncStatus === "WITHHELD").length,
+    launchedAt: campaign.startedAt ?? campaign.createdAt,
+    // One row per opportunity, in case two recipients were asked about the same one.
+    stageBeforeAfter: stageBeforeAfter(
+      [...new Map(items.map((item) => [item.opportunityId, item])).values()].map((item) => ({
+        before: { stage: item.previousStatus, amount: item.amount },
+        now: stageNow(item.opportunity),
+      })),
+    ),
     completion: completionTimes(recipients.map((r) => ({ sentAt: r.sentAt, openedAt: r.openedAt, completedAt: r.completedAt, projectCount: r._count.items }))),
     movements: responded.map((item) => ({
       opportunityName: item.projectName ?? item.opportunityName,

@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/db";
 import { OPEN_PIPELINE_STAGES, stageLabel } from "@/lib/stages";
-import { RESOLUTION_REASONS, type ResolutionReason } from "./recipient-resolution-service";
-import { getCampaignAnalytics, getSnapshotEvidence } from "./analytics-service";
+import { getCampaignAnalytics, getCampaignResults, getSnapshotEvidence, type CampaignAnalytics, type CampaignResults, type SnapshotEvidence } from "./analytics-service";
 import { listCampaigns } from "./campaign-service";
 
 /**
@@ -44,15 +43,6 @@ export type ReportSummary = {
 export type StageRow = { stage: string; label: string; count: number; value: number };
 export type RepRow = { rep: string; count: number; value: number };
 
-export type AttentionRow = {
-  account: string;
-  opportunity: string;
-  amount: number;
-  stage: string;
-  closeDate: Date | null;
-  reason: string;
-};
-
 export type OpportunityRow = {
   externalId: string;
   opportunityName: string;
@@ -93,25 +83,10 @@ export type PipelineReport = {
   summary: ReportSummary;
   byStage: StageRow[];
   byRep: RepRow[];
-  attention: AttentionRow[];
+  /** Everything the Measurement page shows, so the brief can carry the same figures. */
+  measurement: { analytics: CampaignAnalytics | null; results: CampaignResults; evidence: SnapshotEvidence };
   opportunities: OpportunityRow[];
   engagement: EngagementRow[];
-};
-
-/** Executive tables stay readable; the workbook carries the full list. */
-const ATTENTION_LIMIT = 15;
-
-/**
- * Compact forms of the resolution reasons, for the narrow report column. The
- * full sentences live in RESOLUTION_REASON_LABELS and are used in the UI.
- */
-const SHORT_REASONS: Record<ResolutionReason, string> = {
-  [RESOLUTION_REASONS.PRIMARY_CONTACT_ROLE]: "Resolved",
-  [RESOLUTION_REASONS.NO_PRIMARY_CONTACT_ROLE]: "No contact role",
-  [RESOLUTION_REASONS.PRIMARY_CONTACT_NO_EMAIL]: "Contact has no email",
-  [RESOLUTION_REASONS.PRIMARY_CONTACT_NOT_FOUND]: "Contact not found",
-  [RESOLUTION_REASONS.AGENCY_PRINCIPAL]: "Resolved (principal)",
-  [RESOLUTION_REASONS.PRINCIPAL_UNAVAILABLE]: "Principal has no email",
 };
 
 /**
@@ -124,9 +99,10 @@ export async function buildPipelineReport(): Promise<PipelineReport> {
   const campaigns = await listCampaigns();
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
 
-  const [analytics, evidence, open, allOpportunities, selections] = await Promise.all([
+  const [analytics, evidence, results, open, allOpportunities, selections] = await Promise.all([
     sent[0] ? getCampaignAnalytics(sent[0].id) : Promise.resolve(null),
     getSnapshotEvidence(),
+    getCampaignResults(),
     prisma.opportunity.findMany({
       where: { isOpen: true },
       include: { account: true, internalRep: true },
@@ -197,18 +173,6 @@ export async function buildPipelineReport(): Promise<PipelineReport> {
     .map(([rep, entry]) => ({ rep, ...entry }))
     .sort((a, b) => b.value - a.value);
 
-  const attention: AttentionRow[] = open
-    .filter((opportunity) => opportunity.resolutionStatus !== "RESOLVED")
-    .slice(0, ATTENTION_LIMIT)
-    .map((opportunity) => ({
-      account: opportunity.account.name,
-      opportunity: opportunity.projectName ?? opportunity.opportunityName,
-      amount: opportunity.amount,
-      stage: stageLabel(opportunity.currentStage),
-      closeDate: opportunity.closeDate,
-      reason: SHORT_REASONS[opportunity.resolutionReason as ResolutionReason] ?? "No recipient",
-    }));
-
   const opportunities: OpportunityRow[] = allOpportunities.map((opportunity) => ({
     externalId: opportunity.externalId,
     opportunityName: opportunity.opportunityName,
@@ -261,7 +225,7 @@ export async function buildPipelineReport(): Promise<PipelineReport> {
     summary,
     byStage,
     byRep,
-    attention,
+    measurement: { analytics, results, evidence },
     opportunities,
     engagement,
   };

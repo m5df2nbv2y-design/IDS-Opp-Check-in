@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import { brand } from "@/lib/brand";
-import { formatReportAmount } from "@/lib/format";
+import { formatDay, formatDuration, formatReportAmount, signedAmount, signedPercent } from "@/lib/format";
+import { stageLabel } from "@/lib/stages";
 import type { PipelineReport } from "@/server/services/report-service";
 import { LOGO_BASE64 } from "@/server/integrations/email/inline-images";
 
@@ -330,6 +331,7 @@ function sanitize(value: string): string {
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/…/g, "...")
+    .replace(/\u2212/g, "-") // the minus sign in signed changes is not in WinAnsi
     // En/em dash are kept: both exist in WinAnsi, and "—" is the report's
     // marker for a value that genuinely has no data.
     .replace(/[^\x20-\x7E\xA0-\xFF\u2013\u2014]/g, "");
@@ -365,16 +367,14 @@ function formatTimestamp(date: Date): string {
   });
 }
 
-function formatDay(date: Date | null): string {
-  if (!date) return "—";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-}
-
 /** Missing data is shown as an em dash — never as a manufactured zero. */
 const orDash = (value: number | null, format: (input: number) => string) =>
   value === null ? "—" : format(value);
 
 const count = (value: number) => value.toLocaleString("en-US");
+
+/** The brief lists the largest answers; the workbook and the page carry them all. */
+const CUSTOMER_ROWS = 20;
 
 export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
@@ -411,8 +411,93 @@ export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint
     "Open pipeline is the current state held in Salesforce. Selected, contacted and response figures describe engagement activity and are reported separately from pipeline value. Past due means the close date on the record has passed while the opportunity is still open.",
   );
 
-  // Section 2 — Pipeline by Stage
-  brief.heading("2. Pipeline by stage");
+  const { analytics, results, evidence } = report.measurement;
+  const valueAndCount = (value: number, n: number) => `${formatReportAmount(value)} · ${count(n)}`;
+  let section = 1;
+  const next = (title: string) => brief.heading(`${(section += 1)}. ${title}`);
+
+  // The Measurement page, in its order.
+  if (analytics) {
+    next(`Intervention · ${analytics.campaignName}`);
+    brief.metrics([
+      { label: "Pipeline selected", value: analytics.selectedValue === null ? "—" : valueAndCount(analytics.selectedValue, analytics.selectedCount ?? 0) },
+      { label: "Pipeline contacted", value: valueAndCount(analytics.contactedValue, analytics.contactedCount) },
+      { label: "Pipeline with responses", value: valueAndCount(analytics.respondedValue, analytics.respondedCount) },
+      { label: "Recipients opened their link", value: `${count(analytics.openedCount)} of ${count(analytics.recipientCount)}` },
+    ]);
+  }
+
+  next(`What check-ins achieved · ${results.campaignCount === 1 ? "1 sent campaign" : `${results.campaignCount} sent campaigns`}`);
+  brief.metrics([
+    { label: "Responses", value: valueAndCount(results.responded.value, results.responded.count) },
+    { label: "Response rate", value: results.emailed.count ? `${Math.round((results.responded.count / results.emailed.count) * 100)}% of ${count(results.emailed.count)}` : "—" },
+    { label: "Moved forward", value: valueAndCount(results.movedForward.value, results.movedForward.count) },
+    { label: "Moved back", value: valueAndCount(results.movedBack.value, results.movedBack.count) },
+    { label: "Close date updated", value: valueAndCount(results.closeDateUpdated.value, results.closeDateUpdated.count) },
+    { label: "Closed out by the customer", value: valueAndCount(results.closedOut.value, results.closedOut.count) },
+    { label: "Confirmed, no change", value: valueAndCount(results.confirmedNoChange.value, results.confirmedNoChange.count) },
+    { label: "Written to Salesforce", value: `${count(results.writtenToSalesforce)} of ${count(results.responded.count)}` },
+  ]);
+  brief.note("Value · opportunities. Only what contacts told us in their check-in; an opportunity reached by more than one campaign counts once, by its latest answer.");
+
+  if (analytics) {
+    const changes = analytics.stageBeforeAfter;
+    const cells = (row: typeof changes.open) => [row.label, valueAndCount(row.beforeValue, row.beforeCount), valueAndCount(row.nowValue, row.nowCount), signedAmount(row.valueChange), signedPercent(row.percentChange)];
+    next("Before and after by stage");
+    brief.table(
+      [
+        { header: "Stage", width: 132 },
+        { header: "At launch", width: 112, align: "right" },
+        { header: "Now", width: 112, align: "right" },
+        { header: "$ change", width: 78, align: "right" },
+        { header: "% change", width: 70, align: "right" },
+      ],
+      changes.rows.map(cells),
+      { totalRow: cells(changes.open) },
+    );
+    brief.note(
+      `The ${count(analytics.contactedCount)} contacted opportunities: stage and amount when the check-in was sent (${formatDay(analytics.launchedAt)}) against where each stands in Salesforce now, while the check-in is in progress. — means nothing was in that stage at launch.`,
+    );
+
+    next("Outcome observed after contact");
+    brief.table(
+      [
+        { header: "Outcome", width: 240 },
+        { header: "Opportunities", width: 130, align: "right" },
+        { header: "Pipeline value", width: 134, align: "right" },
+      ],
+      [
+        ["Moved stage", count(analytics.stageMovedCount), formatReportAmount(analytics.stageMovedValue)],
+        ["New date", count(analytics.closeDateMovedCount), formatReportAmount(analytics.closeDateMovedValue)],
+        ["Closed out", count(analytics.closedOutCount), formatReportAmount(analytics.closedOutValue)],
+        ["No change", count(analytics.confirmedNoChangeCount), formatReportAmount(analytics.confirmedNoChangeValue)],
+      ],
+    );
+    brief.note(
+      `${analytics.withheldCount > 0 ? `${count(analytics.withheldCount)} held back, not written. ` : ""}Movements observed after an intervention, in the order they happened. No attribution methodology is defined yet, so no share of this value is claimed as caused by the check-in.`,
+    );
+
+    const completion = analytics.completion;
+    next("Time to complete");
+    brief.metrics([
+      { label: "Finished", value: `${count(completion.finished)} of ${count(analytics.recipientCount)}` },
+      { label: "Typical time in the check-in", value: formatDuration(completion.medianInCheckInMs) },
+      { label: "Typical time per project", value: formatDuration(completion.medianPerProjectMs) },
+      { label: "Typical time from invitation", value: formatDuration(completion.medianFromInviteMs) },
+      { label: "Finished within an hour of the email", value: count(completion.finishedWithinHour) },
+      { label: "Finished within a day", value: count(completion.finishedWithinDay) },
+    ]);
+    brief.table(
+      [
+        { header: "Time in the check-in", width: 370 },
+        { header: "Contacts", width: 134, align: "right" },
+      ],
+      completion.buckets.map((bucket) => [bucket.label, count(bucket.count)]),
+    );
+    brief.note("Typical is the median. Time in the check-in runs from the first open of the link to Finish.");
+  }
+
+  next("Open pipeline by stage");
   brief.table(
     [
       { header: "Stage", width: 240 },
@@ -429,8 +514,17 @@ export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint
     },
   );
 
-  // Section 3 — Pipeline by Sales Rep
-  brief.heading("3. Pipeline by sales rep");
+  next(`Observation history · ${count(evidence.totalObservations)} recorded`);
+  brief.table(
+    [
+      { header: "Source", width: 370 },
+      { header: "Observations", width: 134, align: "right" },
+    ],
+    evidence.bySource.map((row) => [row.source.replaceAll("_", " ").toLowerCase(), count(row.count)]),
+  );
+  brief.note("Salesforce overwrites its own values on every change. These observations are ours and append-only, so pipeline over time stays answerable.");
+
+  next("Pipeline by sales rep");
   brief.table(
     [
       { header: "Sales rep", width: 240 },
@@ -443,56 +537,33 @@ export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint
     "Descriptive distribution of open pipeline by opportunity owner. This is not an evaluation of individual performance.",
   );
 
-  // Section 4 — Engagement Results
-  brief.heading("4. Engagement results");
-  if (report.campaignName) {
-    brief.note(`Campaign: ${report.campaignName}`);
-  }
-  brief.metrics([
-    { label: "Opportunities selected", value: orDash(summary.selectedCount, count) },
-    { label: "Pipeline selected", value: orDash(summary.selectedValue, formatReportAmount) },
-    { label: "Opportunities contacted", value: orDash(summary.contactedCount, count) },
-    { label: "Pipeline contacted", value: orDash(summary.contactedValue, formatReportAmount) },
-    { label: "Responses", value: orDash(summary.responseCount, count) },
-    {
-      label: "Response rate",
-      value: orDash(summary.responseRate, (rate) => `${Math.round(rate * 100)}%`),
-    },
-    { label: "Stage movements observed", value: orDash(summary.stageMovementCount, count) },
-    { label: "Closed out by the customer", value: orDash(summary.closedOutCount, count) },
-    { label: "Close-date changes observed", value: orDash(summary.closeDateChangeCount, count) },
-  ]);
-  brief.note(
-    "Stage movements and close-date changes are movements observed after contact, recorded as separate timestamped facts. No share of pipeline or revenue is claimed to have been caused by this outreach; an attribution methodology has not been defined.",
-  );
-
-  // Section 5 — Pipeline Requiring Attention
-  brief.heading("5. Pipeline requiring attention");
-  if (report.attention.length === 0) {
-    brief.note("Every open opportunity has a resolved recipient. Nothing requires attention.");
-  } else {
-    brief.table(
-      [
-        { header: "Account", width: 104 },
-        { header: "Opportunity", width: 116 },
-        { header: "Amount", width: 58, align: "right" },
-        { header: "Stage", width: 58 },
-        { header: "Close date", width: 70 },
-        { header: "Reason", width: 98 },
-      ],
-      report.attention.map((row) => [
-        row.account,
-        row.opportunity,
-        formatReportAmount(row.amount),
-        row.stage,
-        formatDay(row.closeDate),
-        row.reason,
-      ]),
-      { size: 8 },
-    );
-    brief.note(
-      "These opportunities cannot be included in a check-in because no recipient could be resolved from the primary contact role in Salesforce. Showing the highest-value items first.",
-    );
+  if (analytics) {
+    const shown = analytics.movements.slice(0, CUSTOMER_ROWS);
+    next(`What the customers told us · ${count(analytics.movements.length)} ${analytics.movements.length === 1 ? "answer" : "answers"}`);
+    if (shown.length === 0) {
+      brief.note("No answers yet.");
+    } else {
+      brief.table(
+        [
+          { header: "Opportunity", width: 150 },
+          { header: "Organization", width: 118 },
+          { header: "Stage", width: 150 },
+          { header: "Amount", width: 86, align: "right" },
+        ],
+        shown.map((row) => [
+          row.opportunityName,
+          row.accountName,
+          row.toStage === null ? "Skipped by the contact" : row.toStage === row.fromStage ? `Confirmed ${stageLabel(row.fromStage)}` : `${stageLabel(row.fromStage)} to ${stageLabel(row.toStage)}`,
+          formatReportAmount(row.amount),
+        ]),
+        { size: 8 },
+      );
+      brief.note(
+        analytics.movements.length > shown.length
+          ? `The ${CUSTOMER_ROWS} largest by amount. All ${count(analytics.movements.length)} answers are in the Excel export and on the Measurement page.`
+          : "Every answer is listed.",
+      );
+    }
   }
 
   brief.finish(report);
