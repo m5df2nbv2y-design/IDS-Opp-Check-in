@@ -159,6 +159,7 @@ export class MockSalesforceService implements SalesforceService {
       const history = Array.from({ length: 8 + Math.floor(rand() * 20) }, (_, i): SalesforcePartnerOpportunity => {
         const createdDate = day(2019 + Math.floor(rand() * 7), Math.floor(rand() * 330));
         const isWon = rand() < 0.2 + rand() * 0.3;
+        const closed = new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000);
         return {
           ...base,
           externalId: `${account.externalId}-h${i}`,
@@ -168,7 +169,8 @@ export class MockSalesforceService implements SalesforceService {
           amount: rand() < 0.05 ? null : Math.round(20_000 + rand() * 400_000),
           siteState: STATES[Math.floor(rand() * STATES.length)],
           createdDate,
-          wonDate: isWon ? new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000) : null,
+          wonDate: isWon ? closed : null,
+          closeDate: closed,
         };
       });
       const current = open.filter((o) => o.accountExternalId === account.externalId).map((o): SalesforcePartnerOpportunity => ({
@@ -181,6 +183,7 @@ export class MockSalesforceService implements SalesforceService {
         siteState: o.siteState ?? STATES[Math.floor(rand() * STATES.length)],
         createdDate: day(2025, Math.floor(rand() * 330)),
         wonDate: null,
+        closeDate: null,
         lastActivityDate: o.lastModifiedAt,
       }));
       return [...history, ...current];

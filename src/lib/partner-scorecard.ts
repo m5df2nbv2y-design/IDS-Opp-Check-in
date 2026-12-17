@@ -44,6 +44,8 @@ export type PartnerOpportunityInput = {
   createdDate: Date | null;
   /** close_date__c, "close won date". */
   wonDate: Date | null;
+  /** Salesforce CloseDate; v3 dates Closed Lost deals by it. v2 ignores it. */
+  closeDate?: Date | null;
   /** Null when Salesforce has no Amount; counted as 0. */
   amount: number | null;
   stageName: string;

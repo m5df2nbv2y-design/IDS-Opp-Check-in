@@ -115,6 +115,8 @@ export type SalesforcePartnerOpportunity = {
   /** Calendar dates in Mountain time, at UTC midnight. */
   createdDate: Date | null;
   wonDate: Date | null;
+  /** Salesforce CloseDate (dates Closed Lost deals). */
+  closeDate: Date | null;
   lastActivityDate: Date | null;
 };
 

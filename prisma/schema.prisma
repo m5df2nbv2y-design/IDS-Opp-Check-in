@@ -492,6 +492,8 @@ model PartnerOpportunity {
   createdDate       DateTime?
   /// close_date__c, "close won date".
   wonDate           DateTime?
+  /// Salesforce CloseDate; dates Closed Lost deals for the v3 win rate.
+  closeDate         DateTime?
   lastActivityDate  DateTime?
   syncedAt          DateTime  @default(now())
 

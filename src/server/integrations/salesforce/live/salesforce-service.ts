@@ -274,7 +274,7 @@ export class LiveSalesforceService implements SalesforceService {
       console.warn(`[salesforce] partner health fields not visible:${wonField ? "" : " Opportunity.close_date__c"}${affiliateField ? "" : " Account.Playcore_Affiliate__c"}`);
     }
     const rows = await this.query<PartnerOpportunityRow>(
-      `SELECT Id, Name, StageName, IsWon, Amount, CreatedDate, LastActivityDate, AccountId, Account.Name, Account.Type${wonField ? ", close_date__c" : ""}${siteField ? ", Site_State__c" : ""}${affiliateField ? ", Account.Playcore_Affiliate__c" : ""}
+      `SELECT Id, Name, StageName, IsWon, Amount, CreatedDate, CloseDate, LastActivityDate, AccountId, Account.Name, Account.Type${wonField ? ", close_date__c" : ""}${siteField ? ", Site_State__c" : ""}${affiliateField ? ", Account.Playcore_Affiliate__c" : ""}
        FROM Opportunity WHERE Account.Type IN ('Distributor', 'Sales Rep Agency')`,
     );
     return rows.map((row) => ({
@@ -290,6 +290,7 @@ export class LiveSalesforceService implements SalesforceService {
       siteState: row.Site_State__c?.trim() || null,
       createdDate: mountainDay(row.CreatedDate),
       wonDate: calendarDay(row.close_date__c),
+      closeDate: calendarDay(row.CloseDate),
       lastActivityDate: calendarDay(row.LastActivityDate),
     }));
   }
@@ -713,6 +714,7 @@ type PartnerOpportunityRow = {
   IsWon: boolean | null;
   Amount: number | null;
   CreatedDate: string | null;
+  CloseDate: string | null;
   LastActivityDate: string | null;
   close_date__c?: string | null;
   Site_State__c?: string | null;
