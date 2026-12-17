@@ -108,4 +108,31 @@ describe("scorePartnersV3", () => {
     expect(r.riskPoints).toBe(55);
     expect(r.riskLevel).toBe("Critical");
   });
+
+  it("is neutral, not 0, for the only partner in its peer group with a value", () => {
+    const rows = [...Array.from({ length: 5 }, () => won("Solo", "2025-01-01", "2026-03-01")), won("Other", "2025-01-01", "2026-03-01")];
+    expect(find(rows, "Solo").winRate24).toBe(1);
+    expect(find(rows, "Solo").factors.winRate).toBe(50);
+  });
+
+  it("pools the Strategic win-rate bar across both partner types", () => {
+    const rows = [
+      ...Array.from({ length: 5 }, () => won("Agency", "2025-01-01", "2026-03-01")),
+      ...Array.from({ length: 5 }, () => opp("Dist", { accountType: "Distributor", stageName: "Closed Lost", closeDate: day("2026-03-01") })),
+    ];
+    expect(scorePartnersV3(rows, AS_OF, null).independentWinRate24).toBe(0.5);
+  });
+
+  it("times replies on closed opportunities too", () => {
+    const w = won("A", "2025-01-01", "2026-03-01");
+    const email = new Map<string, EmailActivity>([[w.externalId, { partnerEmailsLast90: 0, replyHours: [2, 4, 6] }]]);
+    expect(find([w], "A", email).medianReplyHours).toBe(4);
+  });
+
+  it("counts a scheduled (future) activity date as recent", () => {
+    const a = find([opp("A", { lastActivityDate: day("2026-12-20") })], "A");
+    expect(a.openWithRecentActivity).toBe(1);
+    expect(a.riskReasons).not.toContain("No recent activity on open pipeline");
+  });
 });
+

@@ -58,7 +58,7 @@ const isWin = (r: PartnerOpportunityInput) => r.isWon || r.stageName.trim().toLo
 const isLoss = (r: PartnerOpportunityInput) => r.stageName.trim().toLowerCase() === "closed lost";
 const isOpen = (r: PartnerOpportunityInput) => r.stageName.trim() !== "" && !isWin(r) && !isLoss(r);
 
-export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, email: Map<string, EmailActivity> | null): { partners: PartnerScoreV3[] } {
+export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, email: Map<string, EmailActivity> | null): { partners: PartnerScoreV3[]; independentWinRate24: number } {
   const t = asOf.getTime();
   const within = (d: Date | null | undefined, fromDays: number, toDays = 0) => !!d && d.getTime() > t - fromDays * DAY && d.getTime() <= t - toDays * DAY;
 
@@ -83,7 +83,8 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     for (const d of dated) byYear.set(d.wonDate.getUTCFullYear(), [...(byYear.get(d.wonDate.getUTCFullYear()) ?? []), d.days]);
     const open = acc.rows.filter(isOpen);
     const activity = open.map((r) => email?.get(r.externalId));
-    const replyHours = activity.flatMap((a) => a?.replyHours ?? []);
+    // Reply speed uses every opportunity's emails; the partner-email share uses open ones only.
+    const replyHours = acc.rows.flatMap((r) => email?.get(r.externalId)?.replyHours ?? []);
     return {
       acc, wonAmountT12, wonAmountPrior,
       growth: wonAmountT12 < GROWTH_FLOOR && wonAmountPrior < GROWTH_FLOOR ? null : (wonAmountT12 - wonAmountPrior) / Math.max(wonAmountPrior, GROWTH_FLOOR),
@@ -95,17 +96,23 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
       openWithPartnerEmail: activity.filter((a) => (a?.partnerEmailsLast90 ?? 0) > 0).length,
       replies: replyHours.length,
       medianReplyHours: replyHours.length >= MIN_REPLIES ? median(replyHours) : null,
-      openWithRecentActivity: open.filter((r) => within(r.lastActivityDate, SCORECARD_CONTROLS.recentActivityDays + 1)).length,
+      // A scheduled (future) activity counts as recent, as in v2.
+      openWithRecentActivity: open.filter((r) => !!r.lastActivityDate && r.lastActivityDate.getTime() > t - (SCORECARD_CONTROLS.recentActivityDays + 1) * DAY).length,
     };
   });
 
   const independents = base.filter((b) => !b.acc.affiliated);
+  // Strategic's win-rate bar: closed deals in 24 months across all independents of both types, as v2 pools it.
+  const pooled = independents.reduce((t2, p) => ({ w: t2.w + p.wins24, c: t2.c + p.closed24 }), { w: 0, c: 0 });
+  const independentWinRate24 = pooled.c ? pooled.w / pooled.c : 0;
   const partners = base.map((b): PartnerScoreV3 => {
     const peers = independents.filter((p) => p.acc.type === b.acc.type);
     // Percentile among peers that have a value; neutral when this partner has none.
     const rank = (value: (x: typeof b) => number | null, lowerIsBetter = false) => {
       const v = value(b);
-      return v === null ? NEUTRAL : percentile(peers.flatMap((p) => (value(p) === null ? [] : [value(p)!])), v, lowerIsBetter);
+      const pool = peers.flatMap((p) => (value(p) === null ? [] : [value(p)!]));
+      // Nobody to rank against (or no value): neutral, so being first to have data is never a penalty.
+      return v === null || pool.length < 2 ? NEUTRAL : percentile(pool, v, lowerIsBetter);
     };
     const share = (n: (x: typeof b) => number) => (x: typeof b) => (x.openCount ? n(x) / x.openCount : null);
     const factors = {
@@ -119,11 +126,10 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     };
     const score = Math.min(100, (Object.keys(SCORECARD_V3_WEIGHTS) as (keyof typeof factors)[]).reduce((s, k) => s + SCORECARD_V3_WEIGHTS[k] * factors[k], 0));
 
-    const pooled = peers.reduce((t2, p) => ({ w: t2.w + p.wins24, c: t2.c + p.closed24 }), { w: 0, c: 0 });
     const ahead = peers.filter((p) => p.wonAmountT12 > b.wonAmountT12 || (p !== b && p.wonAmountT12 === b.wonAmountT12 && p.acc.name.localeCompare(b.acc.name) < 0)).length;
     const C = SCORECARD_CONTROLS;
     const tier: Tier = b.acc.affiliated ? "PlayCore Affiliate"
-      : score >= C.strategicScore && ahead + 1 <= Math.max(1, Math.ceil(peers.length * 0.2)) && b.winRate24 !== null && b.winRate24 >= (pooled.c ? pooled.w / pooled.c : 0) ? "Strategic"
+      : score >= C.strategicScore && ahead + 1 <= Math.max(1, Math.ceil(peers.length * 0.2)) && b.winRate24 !== null && b.winRate24 >= independentWinRate24 ? "Strategic"
       : score >= C.preferredScore ? "Preferred" : score >= C.coreScore ? "Core" : "Develop";
 
     const risks: [boolean, number, string][] = [
@@ -138,7 +144,7 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     void _w;
     return { key: acc.key, name: acc.name, type: acc.type, affiliated: acc.affiliated, ...measures, factors, score, tier, riskPoints, riskLevel, riskReasons: risks.filter(([hit]) => hit).map(([, , r]) => r) };
   });
-  return { partners };
+  return { partners, independentWinRate24 };
 }
 
 export type ScorecardComparisonRow = {
