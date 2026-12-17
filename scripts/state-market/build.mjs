@@ -85,6 +85,6 @@ const missing = out.filter((r) => ["population2025", "population2022", "kids2025
 if (out.length !== 51 || missing.length) throw new Error(`Expected 51 complete rows; got ${out.length}, incomplete: ${missing.map((r) => r.name).join(", ")}`);
 writeFileSync(
   new URL("../../src/data/state-market.json", import.meta.url),
-  JSON.stringify({ builtAt: new Date().toISOString().slice(0, 10), sources: SOURCES.map(({ file, ...s }) => s), states: out }, null, 1) + "\n",
+  JSON.stringify({ builtAt: new Date().toISOString().slice(0, 10), sources: SOURCES.map((s) => ({ key: s.key, label: s.label, url: s.url })), states: out }, null, 1) + "\n",
 );
 console.log(`Wrote ${out.length} states`);
