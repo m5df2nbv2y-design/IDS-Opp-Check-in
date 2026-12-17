@@ -170,6 +170,8 @@ model Campaign {
   // Null subject/body select the standard invitation. Custom copy is plain text.
   emailSubject  String?
   emailBody     String?
+  // Custom only: replaces Josh's personal note above the card. Null keeps the standard note.
+  emailNote     String?
   emailRevision Int @default(0)
 
   recipients  CheckInRecipient[]
