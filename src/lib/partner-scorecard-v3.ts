@@ -5,7 +5,10 @@
  * Salesforce activity and logged email. Pure: same rows, date and email give the
  * same result. Spec: docs/superpowers/specs/2026-12-17-partner-scorecard-v3-design.md.
  */
-import { PARTNER_TYPES, SCORECARD_CONTROLS, median, percentile, slope, type PartnerOpportunityInput, type PartnerScore, type RiskLevel, type Tier } from "@/lib/partner-scorecard";
+import { PARTNER_TYPES, SCORECARD_CONTROLS, median, partnerReview, percentile, slope, type PartnerOpportunityInput, type PartnerReview, type PartnerScore, type RiskLevel, type Tier } from "@/lib/partner-scorecard";
+
+/** Adopted by Josh and the controller on 17 Dec 2026, replacing the Five-Factor v2. */
+export const SCORECARD_V3_LABEL = { methodology: "Partner Scorecard v3", status: "Adopted 17 Dec 2026" } as const;
 
 export const SCORECARD_V3_WEIGHTS = {
   wonAmount: 0.35, growth: 0.15, winRate: 0.15, timeToClose: 0.1, durationTrend: 0.05, communication: 0.1, pipelineActivity: 0.1,
@@ -44,10 +47,13 @@ export type PartnerScoreV3 = {
   key: string; name: string; type: string; affiliated: boolean;
   wonAmountT12: number; wonAmountPrior: number; growth: number | null;
   closed24: number; winRate24: number | null; timeToClose: number | null; durationSlope: number | null;
-  openCount: number; openWithPartnerEmail: number; medianReplyHours: number | null; replies: number; openWithRecentActivity: number;
+  openCount: number; openAmount: number; averageOpenAge: number | null; oldestOpenAge: number | null; openWithPartnerEmail: number; medianReplyHours: number | null; replies: number; openWithRecentActivity: number;
   factors: Record<keyof typeof SCORECARD_V3_WEIGHTS, number>;
   score: number; tier: Tier; riskPoints: number; riskLevel: RiskLevel; riskReasons: string[];
-};
+} & PartnerReview;
+
+/** Rank-based tiers among independents of the same type (Josh, 17 Dec): top 10% Strategic, next 20% Preferred, next 40% Core, rest Develop. */
+export const TIER_SHARES = { Strategic: 0.1, Preferred: 0.3, Core: 0.7 } as const;
 
 const DAY = 86_400_000;
 const GROWTH_FLOOR = 50_000;
@@ -82,6 +88,7 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     const byYear = new Map<number, number[]>();
     for (const d of dated) byYear.set(d.wonDate.getUTCFullYear(), [...(byYear.get(d.wonDate.getUTCFullYear()) ?? []), d.days]);
     const open = acc.rows.filter(isOpen);
+    const openAges = open.flatMap((r) => (r.createdDate ? [Math.round((t - r.createdDate.getTime()) / DAY)] : []));
     const activity = open.map((r) => email?.get(r.externalId));
     // Reply speed uses every opportunity's emails; the partner-email share uses open ones only.
     const replyHours = acc.rows.flatMap((r) => email?.get(r.externalId)?.replyHours ?? []);
@@ -93,6 +100,9 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
       timeToClose: median(dated.filter((d) => within(d.wonDate, 730)).map((d) => d.days)),
       durationSlope: byYear.size >= 3 && dated.length >= 10 ? slope([...byYear].map(([y, v]) => [y, median(v)!] as [number, number])) : null,
       openCount: open.length,
+      openAmount: open.reduce((s, r) => s + (r.amount ?? 0), 0),
+      averageOpenAge: openAges.length ? openAges.reduce((s, a) => s + a, 0) / openAges.length : null,
+      oldestOpenAge: openAges.length ? Math.max(...openAges) : null,
       openWithPartnerEmail: activity.filter((a) => (a?.partnerEmailsLast90 ?? 0) > 0).length,
       replies: replyHours.length,
       medianReplyHours: replyHours.length >= MIN_REPLIES ? median(replyHours) : null,
@@ -105,7 +115,7 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
   // Strategic's win-rate bar: closed deals in 24 months across all independents of both types, as v2 pools it.
   const pooled = independents.reduce((t2, p) => ({ w: t2.w + p.wins24, c: t2.c + p.closed24 }), { w: 0, c: 0 });
   const independentWinRate24 = pooled.c ? pooled.w / pooled.c : 0;
-  const partners = base.map((b): PartnerScoreV3 => {
+  const partners = base.map((b): Omit<PartnerScoreV3, keyof PartnerReview> => {
     const peers = independents.filter((p) => p.acc.type === b.acc.type);
     // Percentile among peers that have a value; neutral when this partner has none.
     const rank = (value: (x: typeof b) => number | null, lowerIsBetter = false) => {
@@ -126,12 +136,7 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     };
     const score = Math.min(100, (Object.keys(SCORECARD_V3_WEIGHTS) as (keyof typeof factors)[]).reduce((s, k) => s + SCORECARD_V3_WEIGHTS[k] * factors[k], 0));
 
-    const ahead = peers.filter((p) => p.wonAmountT12 > b.wonAmountT12 || (p !== b && p.wonAmountT12 === b.wonAmountT12 && p.acc.name.localeCompare(b.acc.name) < 0)).length;
     const C = SCORECARD_CONTROLS;
-    const tier: Tier = b.acc.affiliated ? "PlayCore Affiliate"
-      : score >= C.strategicScore && ahead + 1 <= Math.max(1, Math.ceil(peers.length * 0.2)) && b.winRate24 !== null && b.winRate24 >= independentWinRate24 ? "Strategic"
-      : score >= C.preferredScore ? "Preferred" : score >= C.coreScore ? "Core" : "Develop";
-
     const risks: [boolean, number, string][] = [
       [b.closed24 >= C.lowWinRateMinOpportunities && b.wins24 / b.closed24 < C.lowWinRate, 30, "Low win rate"],
       [(b.durationSlope ?? 0) >= 10, 25, "Worsening time to close"],
@@ -139,12 +144,33 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     ];
     const riskPoints = risks.reduce((s, [hit, p]) => s + (hit ? p : 0), 0);
     const riskLevel: RiskLevel = riskPoints >= 55 ? "Critical" : riskPoints >= 35 ? "High" : riskPoints >= 15 ? "Moderate" : "Low";
+    const tier: Tier = "Develop"; // set by rank below, once every score is known
 
     const { acc, wins24: _w, ...measures } = b;
     void _w;
     return { key: acc.key, name: acc.name, type: acc.type, affiliated: acc.affiliated, ...measures, factors, score, tier, riskPoints, riskLevel, riskReasons: risks.filter(([hit]) => hit).map(([, , r]) => r) };
   });
-  return { partners, independentWinRate24 };
+
+  // Tiers by rank within each type's independents; ties broken by name so the result is stable.
+  const ranked = partners.filter((p) => !p.affiliated).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  const tierOf = new Map<string, Tier>();
+  for (const type of PARTNER_TYPES) {
+    const group = ranked.filter((p) => p.type === type);
+    const cut = (share: number) => Math.max(1, Math.round(group.length * share));
+    group.forEach((p, i) => {
+      const r = i + 1;
+      const tier: Tier = r <= cut(TIER_SHARES.Strategic) ? (p.winRate24 !== null && p.winRate24 >= independentWinRate24 ? "Strategic" : "Preferred")
+        : r <= cut(TIER_SHARES.Preferred) ? "Preferred" : r <= cut(TIER_SHARES.Core) ? "Core" : "Develop";
+      tierOf.set(p.key, tier);
+    });
+  }
+  return {
+    partners: partners.map((p) => {
+      const tier: Tier = p.affiliated ? "PlayCore Affiliate" : tierOf.get(p.key) ?? "Develop";
+      return { ...p, tier, ...partnerReview(tier, p.riskLevel, p.openCount, p.openAmount, p.oldestOpenAge) };
+    }),
+    independentWinRate24,
+  };
 }
 
 export type ScorecardComparisonRow = {
