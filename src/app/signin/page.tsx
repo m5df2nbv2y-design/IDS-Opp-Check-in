@@ -109,7 +109,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/signin">)
             </p>
           </div>
         ) : null}
-        <p className="mt-7 border-t border-line pt-5 text-center text-[12px] leading-5 text-muted">IDS Sculpture · Opportunity Check-In</p>
+        <p className="mt-7 border-t border-line pt-5 text-center text-[12px] leading-5 text-muted">ID Sculpture</p>
       </section>
     </main>
   );
