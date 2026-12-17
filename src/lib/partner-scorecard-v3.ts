@@ -7,6 +7,9 @@
  */
 import { PARTNER_TYPES, SCORECARD_CONTROLS, median, partnerReview, percentile, slope, type PartnerOpportunityInput, type PartnerReview, type PartnerScore, type RiskLevel, type Tier } from "@/lib/partner-scorecard";
 
+/** Adopted by Josh and the controller on 17 Dec 2026, replacing the Five-Factor v2. */
+export const SCORECARD_V3_LABEL = { methodology: "Partner Scorecard v3", status: "Adopted 17 Dec 2026" } as const;
+
 export const SCORECARD_V3_WEIGHTS = {
   wonAmount: 0.35, growth: 0.15, winRate: 0.15, timeToClose: 0.1, durationTrend: 0.05, communication: 0.1, pipelineActivity: 0.1,
 } as const;

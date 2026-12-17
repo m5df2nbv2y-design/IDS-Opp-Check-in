@@ -52,17 +52,17 @@ export async function getPartnerHealth() {
   const { inputs, syncedAt, email } = await loadInputs();
   const asOf = mountainToday();
   const accounts = await prisma.partnerAccount.findMany();
-  const v2 = scorePartners(inputs, asOf);
-  // v3 is a preview next to v2; nothing else reads it until Josh and the controller adopt it.
-  const comparison = compareScorecards(v2.partners, scorePartnersV3(inputs, asOf, email).partners);
-  return { ...v2, comparison, emailActivityAvailable: email !== null, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
+  // v3 is the scorecard (adopted 17 Dec); v2 is kept only for the v2-vs-v3 Excel comparison.
+  const v3 = scorePartnersV3(inputs, asOf, email);
+  const comparison = compareScorecards(scorePartners(inputs, asOf).partners, v3.partners);
+  return { ...v3, comparison, emailActivityAvailable: email !== null, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */
 export async function getPartnerDetail(accountExternalId: string) {
-  const { inputs, syncedAt } = await loadInputs();
+  const { inputs, syncedAt, email } = await loadInputs();
   const asOf = mountainToday();
-  const partner = scorePartners(inputs, asOf).partners.find((p) => p.key === accountExternalId) ?? null;
+  const partner = scorePartnersV3(inputs, asOf, email).partners.find((p) => p.key === accountExternalId) ?? null;
   const isOpen = (stage: string) => stage.trim() !== "" && !["closed won", "closed lost"].includes(stage.trim().toLowerCase());
   const opportunities = inputs
     .filter((row) => row.accountKey === accountExternalId)

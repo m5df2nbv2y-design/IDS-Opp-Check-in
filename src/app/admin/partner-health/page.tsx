@@ -1,29 +1,30 @@
 import Link from "next/link";
 import { PartnerMaps } from "@/components/admin/partner-maps";
-import { ScorecardComparison } from "@/components/admin/scorecard-comparison";
 import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, EmptyState, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDate, formatDateTime } from "@/lib/format";
-import { RISK_LEVELS, SCORECARD_CONTROLS, TIERS, type PartnerScore } from "@/lib/partner-scorecard";
+import { RISK_LEVELS, SCORECARD_CONTROLS, TIERS } from "@/lib/partner-scorecard";
+import { SCORECARD_V3_LABEL, SCORECARD_V3_WEIGHTS, TIER_SHARES, type PartnerScoreV3 } from "@/lib/partner-scorecard-v3";
 import { getPartnerHealth } from "@/server/services/partner-health-service";
 
 export const dynamic = "force-dynamic";
 
 const TYPES = { distributor: "Distributor", agency: "Sales Rep Agency" } as const;
-const SORTS: Record<string, { label: string; compare: (a: PartnerScore, b: PartnerScore) => number }> = {
+const SORTS: Record<string, { label: string; compare: (a: PartnerScoreV3, b: PartnerScoreV3) => number }> = {
   score: { label: "Score", compare: (a, b) => b.score - a.score },
   risk: { label: "Risk", compare: (a, b) => b.riskPoints - a.riskPoints || b.openAmount - a.openAmount },
   open: { label: "Open pipeline", compare: (a, b) => b.openAmount - a.openAmount },
-  won: { label: "Won", compare: (a, b) => b.wonAmount - a.wonAmount },
+  won: { label: "Won, 12 mo", compare: (a, b) => b.wonAmountT12 - a.wonAmountT12 },
   name: { label: "Name", compare: (a, b) => a.name.localeCompare(b.name) },
 };
 
-const pct = (value: number) => `${Math.round(value * 100)}%`;
+const pct = (value: number | null) => (value === null ? "—" : `${Math.round(value * 100)}%`);
+const w = (k: keyof typeof SCORECARD_V3_WEIGHTS) => `${Math.round(SCORECARD_V3_WEIGHTS[k] * 100)}%`;
 const daysLabel = (value: number | null) => (value === null ? "—" : `${Math.round(value)} d`);
 
 /**
- * Distributor and Sales Rep Agency health, scored with the controller's
- * Five-Factor Partner Scorecard v2 from Salesforce opportunities. Not tied to
+ * Distributor and Sales Rep Agency health, scored with Partner Scorecard v3
+ * (adopted 17 Dec 2026) from Salesforce opportunities and logged email. Not tied to
  * any campaign; the data is replaced on every Refresh from Salesforce.
  */
 export default async function PartnerHealthPage({ searchParams }: PageProps<"/admin/partner-health">) {
@@ -35,7 +36,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
   const risk = RISK_LEVELS.find((r) => r === one("risk"));
   const sortKey = one("sort") && SORTS[one("sort")!] ? one("sort")! : "score";
 
-  const { partners, independentWinRate, comparison, emailActivityAvailable, states, territories, asOf, syncedAt } = await getPartnerHealth();
+  const { partners, independentWinRate24, emailActivityAvailable, states, territories, asOf, syncedAt } = await getPartnerHealth();
   const ofType = type ? partners.filter((p) => p.type === type) : partners;
   const shown = ofType.filter((p) => (!tier || p.tier === tier) && (!risk || p.riskLevel === risk)).sort(SORTS[sortKey].compare);
 
@@ -53,8 +54,8 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
       <div>
         <h1 className="text-[24px] font-semibold tracking-tight text-ink">Partner Health</h1>
         <p className="mt-1 max-w-3xl text-[14px] text-muted">
-          Distributors and Sales Rep Agencies, scored with the controller&apos;s {SCORECARD_CONTROLS.methodology} ({SCORECARD_CONTROLS.status.toLowerCase()}) from every
-          Salesforce opportunity created since {SCORECARD_CONTROLS.firstYear}. Not tied to a campaign.
+          Distributors and Sales Rep Agencies, scored with {SCORECARD_V3_LABEL.methodology} ({SCORECARD_V3_LABEL.status.charAt(0).toLowerCase() + SCORECARD_V3_LABEL.status.slice(1)}) from Salesforce
+          opportunities created since {SCORECARD_CONTROLS.firstYear} and their logged email. Not tied to a campaign.
         </p>
         <p className="mt-1 text-[12px] text-muted">
           {syncedAt ? `Salesforce data from ${formatDateTime(syncedAt)}; updates with every Refresh from Salesforce. Ages as of ${formatDate(asOf)}.` : null}
@@ -70,7 +71,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {TIERS.map((t) => (
               <Link key={t} href={href({ tier: tier === t ? undefined : t })} aria-current={tier === t ? "true" : undefined} className={`rounded-card ${tier === t ? "ring-2 ring-brand" : ""}`}>
-                <StatTile label={t} value={ofType.filter((p) => p.tier === t).length} hint={t === "Strategic" ? "Score 85+, top 20% won" : t === "PlayCore Affiliate" ? "Scored separately" : `Score ${t === "Preferred" ? "70" : t === "Core" ? "50" : "under 50"}${t === "Develop" ? "" : "+"}`} tone={t === "Strategic" ? "success" : t === "Develop" ? "warning" : "default"} />
+                <StatTile label={t} value={ofType.filter((p) => p.tier === t).length} hint={{ Strategic: "Top 10% of peers", Preferred: "Next 20%", Core: "Next 40%", Develop: "Bottom 30%", "PlayCore Affiliate": "Scored separately" }[t]} tone={t === "Strategic" ? "success" : t === "Develop" ? "warning" : "default"} />
               </Link>
             ))}
           </div>
@@ -109,9 +110,10 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
                   <th className="py-2.5 pr-4 text-right font-semibold">Score</th>
                   <th className="py-2.5 pr-4 font-semibold">Tier</th>
                   <th className="py-2.5 pr-4 font-semibold">Risk</th>
-                  <th className="py-2.5 pr-4 text-right font-semibold">Win rate</th>
-                  <th className="py-2.5 pr-4 text-right font-semibold">Won</th>
-                  <th className="py-2.5 pr-4 text-right font-semibold">Days to win</th>
+                  <th className="py-2.5 pr-4 text-right font-semibold">Win rate, 24 mo</th>
+                  <th className="py-2.5 pr-4 text-right font-semibold">Won, 12 mo</th>
+                  <th className="py-2.5 pr-4 text-right font-semibold">Days to close</th>
+                  <th className="py-2.5 pr-4 text-right font-semibold">Communication</th>
                   <th className="py-2.5 pr-4 text-right font-semibold">Open pipeline</th>
                   <th className="py-2.5 pr-4 text-right font-semibold">Oldest open</th>
                   <th className="py-2.5 pr-5 font-semibold">Review</th>
@@ -131,16 +133,20 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
                       {p.riskReasons.length ? <div className="mt-1 max-w-[14rem] text-[11px] text-muted">{p.riskReasons.join(" · ")}</div> : null}
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
-                      {pct(p.winRate)}
-                      <div className="text-[11px] text-muted">of {p.opportunities}</div>
+                      {pct(p.winRate24)}
+                      <div className="text-[11px] text-muted">of {p.closed24} closed</div>
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
-                      {formatCompactAmount(p.wonAmount)}
-                      <div className="text-[11px] text-muted">{p.wins} won</div>
+                      {formatCompactAmount(p.wonAmountT12)}
+                      <div className="text-[11px] text-muted">{p.growth === null ? "growth n/a" : `${p.growth >= 0 ? "+" : ""}${pct(p.growth)} vs prior`}</div>
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
-                      {daysLabel(p.medianDuration)}
-                      <div className="text-[11px] text-muted">{p.durationTrend === "Insufficient Data" ? "no trend yet" : p.durationTrend.toLowerCase()}</div>
+                      {daysLabel(p.timeToClose)}
+                      <div className="text-[11px] text-muted">{p.durationSlope === null ? "no trend yet" : p.durationSlope <= -10 ? "improving" : p.durationSlope >= 10 ? "worsening" : "stable"}</div>
+                    </td>
+                    <td className="py-3 pr-4 text-right tabular-nums">
+                      {Math.round(p.factors.communication)}
+                      {p.medianReplyHours === null ? null : <div className="text-[11px] text-muted">replies in {Math.round(p.medianReplyHours)} h</div>}
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">
                       {p.openCount ? formatCompactAmount(p.openAmount) : "—"}
@@ -158,23 +164,25 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
             {shown.length === 0 ? <p className="px-5 py-6 text-[13px] text-muted">No partners match these filters.</p> : null}
           </Card>
 
-          <Panel title="How the score works" aside={`${SCORECARD_CONTROLS.methodology} · ${SCORECARD_CONTROLS.status}`}>
+          <Panel
+            title="How the score works"
+            aside={<span>{SCORECARD_V3_LABEL.methodology} · {SCORECARD_V3_LABEL.status} · <Link href="/api/admin/reports/partner-scorecard-v3" className="font-medium text-brand hover:underline">v2 vs v3 (Excel)</Link></span>}
+          >
             <div className="grid gap-6 text-[13px] text-body md:grid-cols-2">
               <ul className="space-y-1.5">
-                <li><span className="font-medium text-ink">35%</span> won amount, <span className="font-medium text-ink">25%</span> win rate, <span className="font-medium text-ink">15%</span> projects won</li>
-                <li><span className="font-medium text-ink">15%</span> duration trend: is the yearly median time to win getting shorter (neutral 50 without 3 years and 10 dated wins)</li>
-                <li><span className="font-medium text-ink">10%</span> current median days from created to won (shorter scores higher)</li>
-                <li>Each factor ranks a partner against independent partners of the same type, 0–100. PlayCore affiliates are scored but kept out of everyone else&apos;s ranking.</li>
+                <li><span className="font-medium text-ink">Results 50%:</span> won in the last 12 months ({w("wonAmount")}) and growth against the 12 months before ({w("growth")}; neutral under $50K both years).</li>
+                <li><span className="font-medium text-ink">Effectiveness 30%:</span> win rate on deals closed in the last 24 months ({w("winRate")}; neutral under 5 closed), median days to close ({w("timeToClose")}), and its trend by year closed ({w("durationTrend")}).</li>
+                <li><span className="font-medium text-ink">Engagement 20%:</span> communication ({w("communication")}; share of open projects with a partner email in 90 days, and median partner reply time) and open projects with Salesforce activity in 90 days ({w("pipelineActivity")}).</li>
+                <li>Each factor ranks a partner against independent partners of the same type, 0–100; 50 is neutral when there isn&apos;t enough data. PlayCore affiliates are scored but kept out of everyone else&apos;s ranking.</li>
               </ul>
               <ul className="space-y-1.5">
-                <li>Tiers: Strategic 85+ (also top 20% by won amount and at least the overall win rate, {pct(independentWinRate)}), Preferred 70+, Core 50+, otherwise Develop.</li>
-                <li>Risk points: low win rate 30, worsening duration 25, top-10 revenue days 25, Develop tier 15, no activity in 90 days on open pipeline 10. Critical 70+, High 45+, Moderate 25+.</li>
+                <li>Tiers by rank among peers of the same type: top {Math.round(TIER_SHARES.Strategic * 100)}% Strategic (also a 24-month win rate of at least {pct(independentWinRate24)}, all independents), next 20% Preferred, next 40% Core, the rest Develop.</li>
+                <li>Risk points: low win rate (10+ closed, under 20%) 30, worsening time to close 25, no activity in 90 days on open pipeline 10. Critical 55+, High 35+, Moderate 15+.</li>
                 <li>Priority 1: Critical risk, over $1M open, or an opportunity open over 730 days. Priority 2: High risk, $500K+ open, or open 365+ days.</li>
+                {emailActivityAvailable ? null : <li>Salesforce email activity wasn&apos;t readable at the last refresh, so communication is neutral (50) for everyone.</li>}
               </ul>
             </div>
           </Panel>
-
-          <ScorecardComparison rows={comparison} emailActivityAvailable={emailActivityAvailable} />
         </>
       )}
     </div>

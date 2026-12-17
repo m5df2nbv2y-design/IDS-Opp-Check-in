@@ -4,29 +4,34 @@ import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, Panel, StatTile } from "@/components/ui/primitives";
 import { formatAmount, formatCompactAmount, formatDate } from "@/lib/format";
 import { SCORECARD_CONTROLS } from "@/lib/partner-scorecard";
+import { SCORECARD_V3_WEIGHTS } from "@/lib/partner-scorecard-v3";
 import { getPartnerDetail } from "@/server/services/partner-health-service";
 
 export const dynamic = "force-dynamic";
 
 const DAY_MS = 86_400_000;
-const W = SCORECARD_CONTROLS.weights;
+const W = SCORECARD_V3_WEIGHTS;
 
 export default async function PartnerDetailPage({ params }: PageProps<"/admin/partner-health/[key]">) {
   const { key } = await params;
   const { partner, opportunities, asOf } = await getPartnerDetail(decodeURIComponent(key));
   if (!partner) notFound();
 
+  const pct = (n: number | null) => (n === null ? null : `${Math.round(n * 100)}%`);
+  const f = partner.factors;
   const factors = [
-    { label: "Won amount", weight: W.wonAmount, value: formatAmount(partner.wonAmount), score: partner.factors.wonAmount },
-    { label: "Win rate", weight: W.winRate, value: `${Math.round(partner.winRate * 100)}% (${partner.wins} of ${partner.opportunities})`, score: partner.factors.winRate },
-    { label: "Projects won", weight: W.wins, value: String(partner.wins), score: partner.factors.wins },
+    { label: "Won, last 12 months", weight: W.wonAmount, value: formatAmount(partner.wonAmountT12), score: f.wonAmount },
+    { label: "Growth", weight: W.growth, value: partner.growth === null ? "Under $50K both years; neutral" : `${partner.growth >= 0 ? "+" : ""}${pct(partner.growth)} vs ${formatAmount(partner.wonAmountPrior)} the year before`, score: f.growth },
+    { label: "Win rate, closed last 24 months", weight: W.winRate, value: partner.winRate24 === null ? `${partner.closed24} closed; neutral under 5` : `${pct(partner.winRate24)} of ${partner.closed24} closed`, score: f.winRate },
+    { label: "Days to close (median)", weight: W.timeToClose, value: partner.timeToClose === null ? "No wins in 24 months; neutral" : `${Math.round(partner.timeToClose)} days`, score: f.timeToClose },
+    { label: "Time-to-close trend", weight: W.durationTrend, value: partner.durationSlope === null ? "Not enough history; neutral" : `${partner.durationSlope > 0 ? "+" : ""}${Math.round(partner.durationSlope)} days a year by year closed`, score: f.durationTrend },
     {
-      label: "Duration trend",
-      weight: W.durationTrend,
-      value: partner.durationEligible ? `${partner.durationSlope! > 0 ? "+" : ""}${Math.round(partner.durationSlope!)} days a year (${partner.durationTrend.toLowerCase()})` : `Not enough history (${partner.yearsWithDatedWins} years, ${partner.datedWins} dated wins); neutral`,
-      score: partner.factors.durationTrend,
+      label: "Communication",
+      weight: W.communication,
+      value: `${partner.openWithPartnerEmail} of ${partner.openCount} open with a partner email in 90 days${partner.medianReplyHours === null ? `; ${partner.replies} replies timed (neutral under 3)` : `; replies in ${Math.round(partner.medianReplyHours)} h (median of ${partner.replies})`}`,
+      score: f.communication,
     },
-    { label: "Days to win (median)", weight: W.currentDuration, value: partner.medianDuration === null ? "No dated wins; neutral" : `${Math.round(partner.medianDuration)} days`, score: partner.factors.currentDuration },
+    { label: "Pipeline activity", weight: W.pipelineActivity, value: partner.openCount ? `${partner.openWithRecentActivity} of ${partner.openCount} open active in 90 days` : "No open pipeline; neutral", score: f.pipelineActivity },
   ];
 
   return (
