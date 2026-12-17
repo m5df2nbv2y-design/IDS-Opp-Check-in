@@ -381,6 +381,8 @@ export async function renameDraftAction(campaignId: string, name: string): Promi
     throw error;
   }
   revalidatePath("/admin/campaigns/review");
+  revalidatePath(`/admin/campaigns/${campaignId}`);
+  revalidatePath("/admin/campaigns");
   revalidatePath("/admin");
 }
 
