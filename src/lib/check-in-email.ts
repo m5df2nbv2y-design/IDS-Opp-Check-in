@@ -23,15 +23,11 @@ const LOGO_PATH = "/brand/email-logo.png";
 const FOOTER_PATH = "/brand/email-footer.jpg";
 
 /**
- * Josh's personal note, typed like an ordinary email above the branded card so
- * the invitation doesn't read as a mass mailing (Josh, 2026-12-08). Invitations only.
+ * Josh's personal note, typed like an ordinary email above the branded card
+ * (Josh, 2026-12-08). Only a campaign's own note is shown; the standard
+ * invitation has none (Josh, 2026-12-17). Invitations only.
+ * Paragraphs split on blank lines; single line breaks stay inside a paragraph.
  */
-export const STANDARD_PERSONAL_NOTE = [
-  "We're trying something new this year to make our project check-ins quicker. The link below has every project we have on file with you, and it should only take a minute or two to go through. If a project isn't one of yours, just skip it and we'll sort it out on our end.",
-  "Give us a call at the office if you have any questions.",
-  "Thanks!\nJosh and Jason",
-].join("\n\n");
-/** Paragraphs split on blank lines; single line breaks stay inside a paragraph. */
 const personalNote = (name: string, note: string) => [`Hi ${name},`, ...note.split(/\n{2,}/)];
 
 /** Josh's Outlook signature, under the note (Josh, 2026-12-08). Plain lines, as Outlook shows it. */
@@ -74,10 +70,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
     campaignId: input.campaignId,
     contactId: input.contactId,
     text: [
-      [...personalNote(name, copy.note ?? STANDARD_PERSONAL_NOTE), SIGNATURE_TEXT].join("\n\n"),
-      "",
-      "----------",
-      "",
+      ...(copy.note ? [[...personalNote(name, copy.note), SIGNATURE_TEXT].join("\n\n"), "", "----------", ""] : []),
       `Hi ${name},`,
       "",
       openingText,
@@ -101,7 +94,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
       buttonUrl: input.checkInUrl,
       note: "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
       assetBaseUrl: input.assetBaseUrl,
-      personalNote: [...personalNote(escapeHtml(name), copy.note ? escapeHtml(copy.note) : STANDARD_PERSONAL_NOTE), SIGNATURE_HTML],
+      personalNote: copy.note ? [...personalNote(escapeHtml(name), escapeHtml(copy.note)), SIGNATURE_HTML] : undefined,
     }),
   };
 }

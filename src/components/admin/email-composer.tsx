@@ -9,7 +9,6 @@ import { readEmailCopy, validateEmailCopy, type EmailCopy, type SavedEmailCopy }
 import { brand } from "@/lib/brand";
 import { EmailBodyEditor } from "@/components/admin/email-body-editor";
 import { FormattedBody } from "@/components/admin/formatted-body";
-import { STANDARD_PERSONAL_NOTE } from "@/lib/check-in-email";
 
 export function EmailPreview({ copy }: { copy: EmailCopy }) {
   return (
@@ -17,11 +16,12 @@ export function EmailPreview({ copy }: { copy: EmailCopy }) {
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">Email preview</p>
       <p className="mt-3 break-words text-sm font-semibold text-ink">Subject: {copy.subject || "Your subject"}</p>
       <div className="mt-4 space-y-4 text-sm leading-relaxed text-body">
-        <div className="space-y-3 border-b border-line pb-4">
+        {copy.note ? <div className="space-y-3 border-b border-line pb-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Personal note above the card</p>
           <p>Hi [first name],</p>
-          <FormattedBody text={copy.note || STANDARD_PERSONAL_NOTE} />
-        </div>
+          <FormattedBody text={copy.note} />
+          <p>Josh Young<br />Project Manager</p>
+        </div> : null}
         <p>Hi [first name],</p>
         <FormattedBody text={copy.body} />
         <p>Please take a quick moment to update their current status — [selected opportunity count] open opportunities, about 60 seconds.</p>
@@ -86,9 +86,9 @@ export function EmailComposer({ campaignId, initial, selectedCount, compact = fa
                 <EmailBodyEditor value={copy.body} disabled={pending} maxLength={5000} onChange={(body) => { setCopy({ ...copy, body }); setMessage(""); }} />
               </div>
               <label className="block text-sm font-semibold text-ink">Personal note above the card <span className="font-normal text-muted">(optional)</span>
-                <textarea value={copy.note ?? ""} disabled={pending} maxLength={3000} rows={8} placeholder={STANDARD_PERSONAL_NOTE} onChange={(e) => { setCopy({ ...copy, note: e.target.value }); setMessage(""); }} className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal" />
+                <textarea value={copy.note ?? ""} disabled={pending} maxLength={3000} rows={8} placeholder="Optional. Typed like a normal email above the branded card." onChange={(e) => { setCopy({ ...copy, note: e.target.value }); setMessage(""); }} className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal" />
               </label>
-              <p className="text-xs text-muted">Leave the note empty to use the standard one. &ldquo;Hi [first name],&rdquo; and your signature are added around it; leave a blank line between paragraphs.</p>
+              <p className="text-xs text-muted">Leave it empty for no note. &ldquo;Hi [first name],&rdquo; and your signature are added around it; leave a blank line between paragraphs. The standard email has no note.</p>
               <p className="text-xs text-muted">Plain text. The greeting, opportunity count, check-in button and IDS sign-off are added automatically.</p>
             </> : <p className="text-sm leading-relaxed text-body">The standard email asks contacts to update the status of the opportunities you select. You can switch to Custom email to tailor the opening message.</p>}
             <Button type="submit" disabled={pending || !dirty}>{pending ? "Saving…" : "Save email choice"}</Button>
