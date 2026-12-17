@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CampaignDetailPage from "@/app/admin/campaigns/[id]/page";
 import { ActionButton } from "@/components/admin/action-button";
+import { CampaignName } from "@/components/admin/campaign-name";
 import { RecipientTable } from "@/components/admin/recipient-table";
 import { prisma } from "@/lib/db";
 import { getEmailService } from "@/server/integrations/email";
@@ -62,7 +63,7 @@ function findElement(node: ReactNode, test: (type: unknown, props: Record<string
   if (!isValidElement(node)) return null;
   const props = node.props as Record<string, unknown>;
   if (test(node.type, props)) return props;
-  if (typeof node.type === "function" && node.type !== ActionButton) return findElement((node.type as (p: unknown) => ReactNode)(props), test);
+  if (typeof node.type === "function" && node.type !== ActionButton && node.type !== CampaignName) return findElement((node.type as (p: unknown) => ReactNode)(props), test);
   return findElement(props.children as ReactNode, test);
 }
 const pageTable = async (campaignId: string) =>

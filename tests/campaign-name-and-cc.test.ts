@@ -40,9 +40,11 @@ describe("campaign name", () => {
     expect((await prisma.campaign.findUniqueOrThrow({ where: { id: draft.id } })).name).toBe(draft.name);
   });
 
-  it("renames only a draft, never a launched campaign", async () => {
+  it("renames a launched campaign too (Josh, 2026-12-17), and refuses a missing one", async () => {
     const campaign = await prisma.campaign.create({ data: { name: "Sent", period: "P", status: "IN_PROGRESS" } });
-    await expect(renameDraft({ campaignId: campaign.id, name: "New", actor: "test" })).rejects.toBeInstanceOf(CampaignNameError);
+    await renameDraft({ campaignId: campaign.id, name: "Negotiation reps", actor: "test" });
+    expect((await prisma.campaign.findUniqueOrThrow({ where: { id: campaign.id } })).name).toBe("Negotiation reps");
+    await expect(renameDraft({ campaignId: "missing", name: "New", actor: "test" })).rejects.toBeInstanceOf(CampaignNameError);
   });
 });
 

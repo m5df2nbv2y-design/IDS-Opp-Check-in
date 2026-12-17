@@ -4,20 +4,20 @@ import { useState, useTransition } from "react";
 import { renameDraftAction } from "@/app/admin/actions";
 import { Button } from "@/components/ui/button";
 
-/** The draft's name, editable until it is sent (Josh, 2026-12-08). */
-export function CampaignName({ campaignId, name }: { campaignId: string; name: string }) {
+/** A campaign's name, editable before and after sending (Josh, 2026-12-08, 2026-12-17). `heading` shows it as the page title. */
+export function CampaignName({ campaignId, name, heading = false }: { campaignId: string; name: string; heading?: boolean }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   if (!editing) {
     return (
-      <p className="mt-1 flex flex-wrap items-center gap-3 text-[14px] text-muted">
-        <span>{name}</span>
+      <div className={heading ? "flex flex-wrap items-baseline gap-3" : "mt-1 flex flex-wrap items-center gap-3 text-[14px] text-muted"}>
+        {heading ? <h1 className="text-[24px] font-semibold tracking-tight text-ink">{name}</h1> : <span>{name}</span>}
         <button type="button" onClick={() => { setError(null); setEditing(true); }} className="text-[13px] font-semibold text-brand hover:underline">
           Rename campaign
         </button>
-      </p>
+      </div>
     );
   }
 

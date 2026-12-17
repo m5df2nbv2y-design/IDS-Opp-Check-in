@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CampaignName } from "@/components/admin/campaign-name";
 import { notFound } from "next/navigation";
 import {
   approveLegacyRoutingAction,
@@ -106,7 +107,7 @@ export default async function CampaignDetailPage({ params, searchParams }: PageP
           <ButtonLink href="/admin/campaigns" variant="ghost" size="sm" className="-ml-3 mb-1">
             ← Campaigns
           </ButtonLink>
-          <h1 className="text-[24px] font-semibold tracking-tight text-ink">{summary.name}</h1>
+          <CampaignName campaignId={summary.id} name={summary.name} heading />
           <p className="mt-1 text-[14px] text-muted">
             {summary.period} · launched {formatDay(summary.startedAt ?? summary.createdAt)}
             {summary.completedAt ? ` · closed ${formatDay(summary.completedAt)}` : ""}

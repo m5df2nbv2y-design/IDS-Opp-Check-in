@@ -115,15 +115,15 @@ export type DraftSummary = {
 
 export class CampaignNameError extends Error {}
 
-/** Names the draft so the campaign is accounted for later (Josh, 2026-12-08). Drafts only. */
+/** Names the campaign so it is accounted for later (Josh, 2026-12-08); sent ones too (2026-12-17), since emails never show the name. */
 export async function renameDraft(input: { campaignId: string; name: string; actor: string }): Promise<void> {
   const name = input.name.trim();
   if (!name) throw new CampaignNameError("Enter a campaign name.");
   if (name.length > 100) throw new CampaignNameError("Keep the name to 100 characters.");
   await prisma.$transaction(async (tx) => {
-    const renamed = await tx.campaign.updateMany({ where: { id: input.campaignId, status: "DRAFT" }, data: { name } });
-    if (renamed.count !== 1) throw new CampaignNameError("Only a campaign that hasn't been sent can be renamed. Reload the page.");
-    await recordAudit({ type: AUDIT_EVENTS.CAMPAIGN_RENAMED, summary: `Draft campaign renamed "${name}"`, actor: input.actor, actorKind: "ADMIN", campaignId: input.campaignId }, tx);
+    const renamed = await tx.campaign.updateMany({ where: { id: input.campaignId }, data: { name } });
+    if (renamed.count !== 1) throw new CampaignNameError("This campaign no longer exists. Reload the page.");
+    await recordAudit({ type: AUDIT_EVENTS.CAMPAIGN_RENAMED, summary: `Campaign renamed "${name}"`, actor: input.actor, actorKind: "ADMIN", campaignId: input.campaignId }, tx);
   });
 }
 
