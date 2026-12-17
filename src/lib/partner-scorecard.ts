@@ -89,6 +89,37 @@ export type PartnerScore = {
   reviewCadence: string;
 };
 
+export type PartnerReview = Pick<PartnerScore, "governance" | "action" | "reviewLevel" | "reviewCadence">;
+
+/** Governance, review level, cadence and action from tier, risk and open pipeline (the controller's rules; v2 and v3 share them). */
+export function partnerReview(tier: Tier, riskLevel: RiskLevel, openCount: number, openAmount: number, oldestOpenAge: number | null): PartnerReview {
+  const C = SCORECARD_CONTROLS;
+  const oldest = oldestOpenAge ?? 0;
+  const reviewLevel: PartnerScore["reviewLevel"] =
+    openCount === 0 ? "No Open Pipeline"
+    : riskLevel === "Critical" || openAmount > C.priority1OpenAmount || oldest > C.priority1OldestAge ? "Priority 1"
+    : riskLevel === "High" || openAmount >= C.priority2OpenAmount || oldest >= C.priority2OldestAge ? "Priority 2"
+    : "Standard Review";
+  return {
+    governance: {
+      "PlayCore Affiliate": "Affiliate Governance - Intercompany Review",
+      Strategic: "Executive Sponsor / Strategic Growth Plan",
+      Preferred: "Quarterly Growth Review",
+      Core: "Core Account Management",
+      Develop: "Develop / Remediation",
+    }[tier],
+    action:
+      openCount === 0 ? "No Open Pipeline"
+      : oldest > C.priority1OldestAge ? "Close-Out Review"
+      : riskLevel === "Critical" ? "Executive Intervention"
+      : riskLevel === "High" ? "Regional Director Recovery Plan"
+      : openAmount >= C.priority2OpenAmount || oldest >= C.priority2OldestAge ? "Pipeline Acceleration"
+      : "Standard Pipeline Management",
+    reviewLevel,
+    reviewCadence: { "Priority 1": "Weekly", "Priority 2": "Monthly - Management", "Standard Review": "Normal Monthly", "No Open Pipeline": "Not Applicable" }[reviewLevel],
+  };
+}
+
 export type Scorecard = { partners: PartnerScore[]; independentWinRate: number };
 
 const C = SCORECARD_CONTROLS;
@@ -217,13 +248,6 @@ export function scorePartners(rows: PartnerOpportunityInput[], asOf: Date): Scor
     const riskPoints = risks.reduce((s, [hit, points]) => s + (hit ? points : 0), 0);
     const riskLevel: RiskLevel = riskPoints >= C.criticalRisk ? "Critical" : riskPoints >= C.highRisk ? "High" : riskPoints >= C.moderateRisk ? "Moderate" : "Low";
 
-    const oldest = b.oldestOpenAge ?? 0;
-    const reviewLevel: PartnerScore["reviewLevel"] =
-      b.openCount === 0 ? "No Open Pipeline"
-      : riskLevel === "Critical" || b.openAmount > C.priority1OpenAmount || oldest > C.priority1OldestAge ? "Priority 1"
-      : riskLevel === "High" || b.openAmount >= C.priority2OpenAmount || oldest >= C.priority2OldestAge ? "Priority 2"
-      : "Standard Review";
-
     return {
       key: b.acc.key,
       name: b.acc.name,
@@ -253,22 +277,7 @@ export function scorePartners(rows: PartnerOpportunityInput[], asOf: Date): Scor
       riskPoints,
       riskLevel,
       riskReasons: risks.filter(([hit]) => hit).map(([, , reason]) => reason),
-      governance: {
-        "PlayCore Affiliate": "Affiliate Governance - Intercompany Review",
-        Strategic: "Executive Sponsor / Strategic Growth Plan",
-        Preferred: "Quarterly Growth Review",
-        Core: "Core Account Management",
-        Develop: "Develop / Remediation",
-      }[tier],
-      action:
-        b.openCount === 0 ? "No Open Pipeline"
-        : oldest > C.priority1OldestAge ? "Close-Out Review"
-        : riskLevel === "Critical" ? "Executive Intervention"
-        : riskLevel === "High" ? "Regional Director Recovery Plan"
-        : b.openAmount >= C.priority2OpenAmount || oldest >= C.priority2OldestAge ? "Pipeline Acceleration"
-        : "Standard Pipeline Management",
-      reviewLevel,
-      reviewCadence: { "Priority 1": "Weekly", "Priority 2": "Monthly - Management", "Standard Review": "Normal Monthly", "No Open Pipeline": "Not Applicable" }[reviewLevel],
+      ...partnerReview(tier, riskLevel, b.openCount, b.openAmount, b.oldestOpenAge),
     };
   });
 

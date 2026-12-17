@@ -134,5 +134,28 @@ describe("scorePartnersV3", () => {
     expect(a.openWithRecentActivity).toBe(1);
     expect(a.riskReasons).not.toContain("No recent activity on open pipeline");
   });
+
+  it("sets tiers by rank among peers: top 10% Strategic, next 20% Preferred, next 40% Core, bottom 30% Develop", () => {
+    // Ten agencies, won amounts 1..10 × $100K in the last 12 months, all winning every closed deal.
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      Array.from({ length: 5 }, () => won(`P${String(i + 1).padStart(2, "0")}`, "2025-06-01", "2026-06-01", (i + 1) * 20_000))).flat();
+    const tiers = Object.fromEntries(scorePartnersV3(rows, AS_OF, null).partners.map((p) => [p.name, p.tier]));
+    expect(tiers).toMatchObject({ P10: "Strategic", P09: "Preferred", P08: "Preferred", P07: "Core", P04: "Core", P03: "Develop", P01: "Develop" });
+  });
+
+  it("keeps a top-ranked partner out of Strategic when its win rate is below all independents'", () => {
+    const rows = [
+      won("Big", "2025-06-01", "2026-06-01", 5_000_000), ...Array.from({ length: 5 }, () => lost("Big", "2026-05-01")),
+      ...Array.from({ length: 5 }, () => won("Small", "2025-06-01", "2026-06-01", 10_000)),
+    ];
+    expect(find(rows, "Big").tier).toBe("Preferred");
+  });
+
+  it("gives every partner the open-pipeline review: level, cadence, action and governance", () => {
+    const a = find([opp("A", { amount: 600_000, createdDate: day("2026-01-01"), lastActivityDate: day("2026-11-20") })], "A");
+    expect(a).toMatchObject({ openAmount: 600_000, oldestOpenAge: 334, reviewLevel: "Priority 2", reviewCadence: "Monthly - Management", action: "Pipeline Acceleration" });
+    expect(a.governance).toBeTruthy();
+    expect(find([won("B", "2025-01-01", "2026-03-01")], "B").reviewLevel).toBe("No Open Pipeline");
+  });
 });
 
