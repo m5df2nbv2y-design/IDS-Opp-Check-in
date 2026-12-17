@@ -72,50 +72,48 @@ describe("preview images", () => {
   });
 });
 
-describe("personal note above the card (Josh, 2026-12-08)", () => {
-  it("opens the invitation like a typed email, in Aptos 12pt, before the branded card", () => {
-    const { html } = buildInviteEmail(input);
-    const note = html.indexOf("We're trying something new this year");
+const noted = { ...input, copy: { mode: "custom" as const, subject: "Your projects in negotiation", body: "Quick update please.", note: "A few of your projects <b>are</b> in negotiation.\n\nThanks!\nJosh and Jason" } };
+
+describe("personal note above the card (Josh, 2026-12-08; only a campaign's own note, 2026-12-17)", () => {
+  it("is left out of the standard invitation, with the signature", () => {
+    const { html, text } = buildInviteEmail(input);
+    expect(html).not.toContain("We're trying something new this year");
+    expect(html).not.toContain("Josh and Jason");
+    expect(html).not.toContain("Project Manager");
+    expect(text.startsWith("Hi Pat,\n\nIt's time for our bi-annual check-in.")).toBe(true);
+  });
+
+  it("opens a custom invitation like a typed email, in Aptos 12pt, before the branded card", () => {
+    const { html } = buildInviteEmail(noted);
+    const note = html.indexOf("in negotiation.");
     expect(note).toBeGreaterThan(-1);
     expect(note).toBeLessThan(html.indexOf('class="card"'));
     expect(html.indexOf("mso-hide:all")).toBeLessThan(note); // the hidden preheader still comes first
     expect(html).toContain("font-family:Aptos,");
     expect(html).toContain("font-size:12pt;");
     expect(html).toContain(">Hi Pat,</p>");
+    expect(html).toContain(">A few of your projects &lt;b&gt;are&lt;/b&gt; in negotiation.</p>");
     expect(html).toContain("Thanks!<br>Josh and Jason");
-    expect(html).toContain("If a project isn't one of yours, just skip it and we'll sort it out on our end.");
-    expect(html).toContain("Give us a call at the office if you have any questions.");
   });
 
   it("escapes the contact's name", () => {
-    const { html } = buildInviteEmail({ ...input, contactName: "<b>Pat</b> Example" });
+    const { html } = buildInviteEmail({ ...noted, contactName: "<b>Pat</b> Example" });
     expect(html).toContain(">Hi &lt;b&gt;Pat&lt;/b&gt;,</p>");
   });
 
   it("starts the plain-text version with the same note", () => {
-    const { text } = buildInviteEmail(input);
-    expect(text.startsWith("Hi Pat,\n\nWe're trying something new this year")).toBe(true);
-    expect(text).toContain("Thanks!\nJosh and Jason");
-  });
-
-  it("uses a campaign's own note in place of the standard one, escaped (Josh, 2026-12-17)", () => {
-    const copy = { mode: "custom" as const, subject: "Your projects in negotiation", body: "Quick update please.", note: "A few of your projects <b>are</b> in negotiation.\n\nThanks!\nJosh and Jason" };
-    const { html, text } = buildInviteEmail({ ...input, copy });
-    expect(html).not.toContain("We're trying something new this year");
-    expect(html).toContain(">A few of your projects &lt;b&gt;are&lt;/b&gt; in negotiation.</p>");
-    expect(html).toContain("Thanks!<br>Josh and Jason");
-    expect(html.indexOf("in negotiation.")).toBeLessThan(html.indexOf('class="card"'));
+    const { text } = buildInviteEmail(noted);
     expect(text.startsWith("Hi Pat,\n\nA few of your projects <b>are</b> in negotiation.\n\nThanks!\nJosh and Jason\n\nJosh Young")).toBe(true);
   });
 
   it("is not added to reminders", () => {
-    expect(buildReminderEmail(input).html).not.toContain("We're trying something new this year");
+    expect(buildReminderEmail(noted).html).not.toContain("in negotiation.");
   });
 });
 
 describe("Josh's signature under the personal note (Josh, 2026-12-08)", () => {
   it("sits after the sign-off and before the branded card", () => {
-    const { html } = buildInviteEmail(input);
+    const { html } = buildInviteEmail(noted);
     const signOff = html.indexOf("Thanks!<br>Josh and Jason");
     const signature = html.indexOf("Project Manager");
     expect(signOff).toBeGreaterThan(-1);
@@ -129,8 +127,8 @@ describe("Josh's signature under the personal note (Josh, 2026-12-08)", () => {
   });
 
   it("is in the plain-text version too, and not on reminders", () => {
-    const { text } = buildInviteEmail(input);
+    const { text } = buildInviteEmail(noted);
     expect(text).toContain("Josh and Jason\n\nJosh Young\nProject Manager\nO: 970.641.1747 x1007\nC: 970.596.7030\nJosh.young@idsculpture.com\nhttps://idsculpture.com/");
-    expect(buildReminderEmail(input).html).not.toContain("Project Manager");
+    expect(buildReminderEmail(noted).html).not.toContain("Project Manager");
   });
 });
