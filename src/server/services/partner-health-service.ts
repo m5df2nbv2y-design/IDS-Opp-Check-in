@@ -5,6 +5,8 @@ import { mountainToday } from "@/lib/focus";
 import { rankStates } from "@/lib/state-rankings";
 import { partnerTerritories } from "@/lib/territories";
 import { getSalesforceService } from "@/server/integrations/salesforce";
+import { scoreMarket } from "@/lib/state-market";
+import marketData from "@/data/state-market.json";
 
 /**
  * Replace the stored partner opportunities with what Salesforce holds now. Runs
@@ -55,7 +57,7 @@ export async function getPartnerHealth() {
   // v3 is the scorecard (adopted 17 Dec); v2 is kept only for the v2-vs-v3 Excel comparison.
   const v3 = scorePartnersV3(inputs, asOf, email);
   const comparison = compareScorecards(scorePartners(inputs, asOf).partners, v3.partners);
-  return { ...v3, comparison, emailActivityAvailable: email !== null, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
+  return { ...v3, comparison, emailActivityAvailable: email !== null, market: scoreMarket(marketData.states), marketSources: marketData.sources, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */

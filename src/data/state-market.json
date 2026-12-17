@@ -1,0 +1,537 @@
+{
+ "builtAt": "2026-12-17",
+ "sources": [
+  {
+   "key": "kids2025",
+   "label": "Census Bureau Population Estimates, Vintage 2025 (civilian population by single year of age, July 1, 2025)",
+   "url": "https://www2.census.gov/programs-surveys/popest/datasets/2020-2025/state/asrh/sc-est2025-agesex-civ.csv"
+  },
+  {
+   "key": "kids2030",
+   "label": "Weldon Cooper Center, University of Virginia, National Population Projections Vintage 2026 (2030, by age)",
+   "url": "https://www.coopercenter.org/national-population-projections"
+  },
+  {
+   "key": "parks",
+   "label": "Census Bureau 2022 Census of Governments: Finance, Table 1 (local government parks and recreation capital outlay)",
+   "url": "https://www2.census.gov/programs-surveys/gov-finances/tables/2022/22slsstab1.xlsx"
+  },
+  {
+   "key": "permits",
+   "label": "Census Bureau Building Permits Survey, 2025 annual, housing units authorized by state",
+   "url": "https://www2.census.gov/econ/bps/State/st2025a.txt"
+  }
+ ],
+ "states": [
+  {
+   "fips": "01",
+   "name": "Alabama",
+   "kids2025": 916829,
+   "population2025": 5181269,
+   "population2022": 5065770,
+   "kids2030": 939248,
+   "parksCapital2022": 40297000,
+   "permits2025": 19061
+  },
+  {
+   "fips": "02",
+   "name": "Alaska",
+   "kids2025": 141790,
+   "population2025": 715760,
+   "population2022": 711502,
+   "kids2030": 146539,
+   "parksCapital2022": 17239000,
+   "permits2025": 848
+  },
+  {
+   "fips": "04",
+   "name": "Arizona",
+   "kids2025": 1301111,
+   "population2025": 7607079,
+   "population2022": 7351886,
+   "kids2030": 1366451,
+   "parksCapital2022": 142999000,
+   "permits2025": 51532
+  },
+  {
+   "fips": "05",
+   "name": "Arkansas",
+   "kids2025": 572699,
+   "population2025": 3111133,
+   "population2022": 3043670,
+   "kids2030": 594766,
+   "parksCapital2022": 109773000,
+   "permits2025": 15492
+  },
+  {
+   "fips": "06",
+   "name": "California",
+   "kids2025": 6653766,
+   "population2025": 39222235,
+   "population2022": 38982560,
+   "kids2030": 6513773,
+   "parksCapital2022": 1377295000,
+   "permits2025": 103856
+  },
+  {
+   "fips": "08",
+   "name": "Colorado",
+   "kids2025": 996666,
+   "population2025": 5978053,
+   "population2022": 5816871,
+   "kids2030": 1056293,
+   "parksCapital2022": 383613000,
+   "permits2025": 33754
+  },
+  {
+   "fips": "09",
+   "name": "Connecticut",
+   "kids2025": 583438,
+   "population2025": 3683203,
+   "population2022": 3613591,
+   "kids2030": 601363,
+   "parksCapital2022": 24843000,
+   "permits2025": 7273
+  },
+  {
+   "fips": "10",
+   "name": "Delaware",
+   "kids2025": 171761,
+   "population2025": 1056560,
+   "population2022": 1016755,
+   "kids2030": 182377,
+   "parksCapital2022": 11522000,
+   "permits2025": 6468
+  },
+  {
+   "fips": "11",
+   "name": "District of Columbia",
+   "kids2025": 106859,
+   "population2025": 690354,
+   "population2022": 671150,
+   "kids2030": 101565,
+   "parksCapital2022": 60189000,
+   "permits2025": 1591
+  },
+  {
+   "fips": "12",
+   "name": "Florida",
+   "kids2025": 3635642,
+   "population2025": 23399622,
+   "population2022": 22350773,
+   "kids2030": 3822886,
+   "parksCapital2022": 812787000,
+   "permits2025": 178297
+  },
+  {
+   "fips": "13",
+   "name": "Georgia",
+   "kids2025": 2042607,
+   "population2025": 11248340,
+   "population2022": 10873545,
+   "kids2030": 2113352,
+   "parksCapital2022": 266017000,
+   "permits2025": 61196
+  },
+  {
+   "fips": "15",
+   "name": "Hawaii",
+   "kids2025": 233135,
+   "population2025": 1392960,
+   "population2022": 1396594,
+   "kids2030": 222996,
+   "parksCapital2022": 79536000,
+   "permits2025": 3708
+  },
+  {
+   "fips": "16",
+   "name": "Idaho",
+   "kids2025": 383231,
+   "population2025": 2026377,
+   "population2022": 1939439,
+   "kids2030": 431365,
+   "parksCapital2022": 53443000,
+   "permits2025": 17944
+  },
+  {
+   "fips": "17",
+   "name": "Illinois",
+   "kids2025": 2130728,
+   "population2025": 12696540,
+   "population2022": 12590770,
+   "kids2030": 2131574,
+   "parksCapital2022": 432891000,
+   "permits2025": 18551
+  },
+  {
+   "fips": "18",
+   "name": "Indiana",
+   "kids2025": 1292098,
+   "population2025": 6972309,
+   "population2022": 6840395,
+   "kids2030": 1344198,
+   "parksCapital2022": 50630000,
+   "permits2025": 29076
+  },
+  {
+   "fips": "19",
+   "name": "Iowa",
+   "kids2025": 588200,
+   "population2025": 3238173,
+   "population2022": 3201597,
+   "kids2030": 613637,
+   "parksCapital2022": 29499000,
+   "permits2025": 13664
+  },
+  {
+   "fips": "20",
+   "name": "Kansas",
+   "kids2025": 556768,
+   "population2025": 2956931,
+   "population2022": 2917335,
+   "kids2030": 572439,
+   "parksCapital2022": 30032000,
+   "permits2025": 10299
+  },
+  {
+   "fips": "21",
+   "name": "Kentucky",
+   "kids2025": 834260,
+   "population2025": 4590525,
+   "population2022": 4503695,
+   "kids2030": 856097,
+   "parksCapital2022": 43879000,
+   "permits2025": 14940
+  },
+  {
+   "fips": "22",
+   "name": "Louisiana",
+   "kids2025": 861686,
+   "population2025": 4603516,
+   "population2022": 4585725,
+   "kids2030": 841753,
+   "parksCapital2022": 65257000,
+   "permits2025": 14203
+  },
+  {
+   "fips": "23",
+   "name": "Maine",
+   "kids2025": 198019,
+   "population2025": 1414231,
+   "population2022": 1390789,
+   "kids2030": 214185,
+   "parksCapital2022": 3315000,
+   "permits2025": 6979
+  },
+  {
+   "fips": "24",
+   "name": "Maryland",
+   "kids2025": 1092718,
+   "population2025": 6235616,
+   "population2022": 6152934,
+   "kids2030": 1114885,
+   "parksCapital2022": 244957000,
+   "permits2025": 13358
+  },
+  {
+   "fips": "25",
+   "name": "Massachusetts",
+   "kids2025": 1083023,
+   "population2025": 7150633,
+   "population2022": 7022153,
+   "kids2030": 1105721,
+   "parksCapital2022": 121827000,
+   "permits2025": 12477
+  },
+  {
+   "fips": "26",
+   "name": "Michigan",
+   "kids2025": 1684242,
+   "population2025": 10125925,
+   "population2022": 10041868,
+   "kids2030": 1743565,
+   "parksCapital2022": 203425000,
+   "permits2025": 23075
+  },
+  {
+   "fips": "27",
+   "name": "Minnesota",
+   "kids2025": 1050826,
+   "population2025": 5829774,
+   "population2022": 5726929,
+   "kids2030": 1095268,
+   "parksCapital2022": 337736000,
+   "permits2025": 20947
+  },
+  {
+   "fips": "28",
+   "name": "Mississippi",
+   "kids2025": 535864,
+   "population2025": 2943166,
+   "population2022": 2930803,
+   "kids2030": 518452,
+   "parksCapital2022": 66931000,
+   "permits2025": 8405
+  },
+  {
+   "fips": "29",
+   "name": "Missouri",
+   "kids2025": 1114066,
+   "population2025": 6254936,
+   "population2022": 6165454,
+   "kids2030": 1144499,
+   "parksCapital2022": 176366000,
+   "permits2025": 17474
+  },
+  {
+   "fips": "30",
+   "name": "Montana",
+   "kids2025": 188680,
+   "population2025": 1141363,
+   "population2022": 1118228,
+   "kids2030": 209397,
+   "parksCapital2022": 29644000,
+   "permits2025": 5258
+  },
+  {
+   "fips": "31",
+   "name": "Nebraska",
+   "kids2025": 393133,
+   "population2025": 2011666,
+   "population2022": 1966178,
+   "kids2030": 412724,
+   "parksCapital2022": 109895000,
+   "permits2025": 10596
+  },
+  {
+   "fips": "32",
+   "name": "Nevada",
+   "kids2025": 554346,
+   "population2025": 3270558,
+   "population2022": 3165439,
+   "kids2030": 591781,
+   "parksCapital2022": 136887000,
+   "permits2025": 18540
+  },
+  {
+   "fips": "33",
+   "name": "New Hampshire",
+   "kids2025": 198734,
+   "population2025": 1414775,
+   "population2022": 1396108,
+   "kids2030": 209297,
+   "parksCapital2022": 3352000,
+   "permits2025": 5030
+  },
+  {
+   "fips": "34",
+   "name": "New Jersey",
+   "kids2025": 1629604,
+   "population2025": 9540734,
+   "population2022": 9290997,
+   "kids2030": 1672321,
+   "parksCapital2022": 26460000,
+   "permits2025": 27661
+  },
+  {
+   "fips": "35",
+   "name": "New Mexico",
+   "kids2025": 353764,
+   "population2025": 2112025,
+   "population2022": 2099594,
+   "kids2030": 363745,
+   "parksCapital2022": 45110000,
+   "permits2025": 7747
+  },
+  {
+   "fips": "36",
+   "name": "New York",
+   "kids2025": 3204140,
+   "population2025": 19983073,
+   "population2022": 19693064,
+   "kids2030": 3185020,
+   "parksCapital2022": 990938000,
+   "permits2025": 38667
+  },
+  {
+   "fips": "37",
+   "name": "North Carolina",
+   "kids2025": 1936768,
+   "population2025": 11098257,
+   "population2022": 10603357,
+   "kids2030": 2031614,
+   "parksCapital2022": 343944000,
+   "permits2025": 86167
+  },
+  {
+   "fips": "38",
+   "name": "North Dakota",
+   "kids2025": 152786,
+   "population2025": 792230,
+   "population2022": 772990,
+   "kids2030": 165510,
+   "parksCapital2022": 42995000,
+   "permits2025": 2440
+  },
+  {
+   "fips": "39",
+   "name": "Ohio",
+   "kids2025": 2076182,
+   "population2025": 11893865,
+   "population2022": 11758195,
+   "kids2030": 2115605,
+   "parksCapital2022": 346825000,
+   "permits2025": 33640
+  },
+  {
+   "fips": "40",
+   "name": "Oklahoma",
+   "kids2025": 783763,
+   "population2025": 4104657,
+   "population2022": 4005871,
+   "kids2030": 817780,
+   "parksCapital2022": 167440000,
+   "permits2025": 15513
+  },
+  {
+   "fips": "41",
+   "name": "Oregon",
+   "kids2025": 658381,
+   "population2025": 4272269,
+   "population2022": 4244493,
+   "kids2030": 679608,
+   "parksCapital2022": 151089000,
+   "permits2025": 14839
+  },
+  {
+   "fips": "42",
+   "name": "Pennsylvania",
+   "kids2025": 2102853,
+   "population2025": 13056583,
+   "population2022": 12981758,
+   "kids2030": 2130243,
+   "parksCapital2022": 189257000,
+   "permits2025": 25709
+  },
+  {
+   "fips": "44",
+   "name": "Rhode Island",
+   "kids2025": 160735,
+   "population2025": 1110421,
+   "population2022": 1094932,
+   "kids2030": 168018,
+   "parksCapital2022": 2931000,
+   "permits2025": 1738
+  },
+  {
+   "fips": "45",
+   "name": "South Carolina",
+   "kids2025": 938827,
+   "population2025": 5532405,
+   "population2022": 5251920,
+   "kids2030": 1009145,
+   "parksCapital2022": 97945000,
+   "permits2025": 45862
+  },
+  {
+   "fips": "46",
+   "name": "South Dakota",
+   "kids2025": 181546,
+   "population2025": 931875,
+   "population2022": 905790,
+   "kids2030": 195495,
+   "parksCapital2022": 17704000,
+   "permits2025": 5305
+  },
+  {
+   "fips": "47",
+   "name": "Tennessee",
+   "kids2025": 1295956,
+   "population2025": 7295032,
+   "population2022": 7042207,
+   "kids2030": 1365557,
+   "parksCapital2022": 314934000,
+   "permits2025": 43374
+  },
+  {
+   "fips": "48",
+   "name": "Texas",
+   "kids2025": 6248539,
+   "population2025": 31595099,
+   "population2022": 30003968,
+   "kids2030": 6586504,
+   "parksCapital2022": 625880000,
+   "permits2025": 210217
+  },
+  {
+   "fips": "49",
+   "name": "Utah",
+   "kids2025": 748372,
+   "population2025": 3534499,
+   "population2022": 3389366,
+   "kids2030": 834776,
+   "parksCapital2022": 345394000,
+   "permits2025": 26775
+  },
+  {
+   "fips": "50",
+   "name": "Vermont",
+   "kids2025": 88245,
+   "population2025": 644535,
+   "population2022": 647460,
+   "kids2030": 93246,
+   "parksCapital2022": 1395000,
+   "permits2025": 2294
+  },
+  {
+   "fips": "51",
+   "name": "Virginia",
+   "kids2025": 1523549,
+   "population2025": 8778904,
+   "population2022": 8580156,
+   "kids2030": 1579519,
+   "parksCapital2022": 249814000,
+   "permits2025": 33094
+  },
+  {
+   "fips": "53",
+   "name": "Washington",
+   "kids2025": 1342603,
+   "population2025": 7953014,
+   "population2022": 7736877,
+   "kids2030": 1444720,
+   "parksCapital2022": 430209000,
+   "permits2025": 34913
+  },
+  {
+   "fips": "54",
+   "name": "West Virginia",
+   "kids2025": 279567,
+   "population2025": 1765970,
+   "population2022": 1773824,
+   "kids2030": 278193,
+   "parksCapital2022": 12990000,
+   "permits2025": 3962
+  },
+  {
+   "fips": "55",
+   "name": "Wisconsin",
+   "kids2025": 993785,
+   "population2025": 5971589,
+   "population2022": 5902249,
+   "kids2030": 1033020,
+   "parksCapital2022": 200421000,
+   "permits2025": 25569
+  },
+  {
+   "fips": "56",
+   "name": "Wyoming",
+   "kids2025": 102803,
+   "population2025": 586280,
+   "population2022": 579238,
+   "kids2030": 110605,
+   "parksCapital2022": 26875000,
+   "permits2025": 2238
+  }
+ ]
+}

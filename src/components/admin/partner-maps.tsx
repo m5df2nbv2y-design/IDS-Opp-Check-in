@@ -2,6 +2,8 @@ import { MapLegend, UsMap, type StateFill } from "@/components/admin/us-map";
 import { Panel } from "@/components/ui/primitives";
 import { formatCompactAmount } from "@/lib/format";
 import type { StateClass, StateRanking } from "@/lib/state-rankings";
+import { marketGaps, MARKET_WEIGHTS, type StateMarket } from "@/lib/state-market";
+import Link from "next/link";
 import { EXCLUSIVITY_TERMS, NATIONAL_DISTRIBUTORS, REP_AGREEMENTS_AS_OF } from "@/lib/rep-agreements";
 import { parseStates, type TerritoryMap } from "@/lib/territories";
 import { US_STATES } from "@/lib/us-states";
@@ -21,7 +23,36 @@ const FOCUS: Partial<Record<StateClass, { color: string; label: string; note: st
 };
 const FOCUS_ORDER: StateClass[] = ["Accelerate - high potential", "Protect and clean up", "Rescue or dispose - high risk, lower potential"];
 
-export function PartnerMaps({ territories, states }: { territories: TerritoryMap; states: StateRanking[] }) {
+// Market views: one hue light to dark by quintile (sequential); gaps reuse two validated categorical hues.
+const RAMP = ["#dbe9fb", "#a9cbf5", "#6fa6ec", "#3a82e2", "#1d5fb4"];
+const GAP_COLORS = { "No partner": "#f47230", "Thin pipeline": "#00b894" } as const;
+
+export const MAP_VIEWS = {
+  focus: "IDS focus",
+  market: "Market potential",
+  gaps: "Gaps",
+  kids: "Kids growth to 2030",
+  parks: "Park spending",
+  homes: "New homes",
+} as const;
+export type MapView = keyof typeof MAP_VIEWS;
+
+const pct1 = (n: number) => `${n >= 0 ? "+" : ""}${(n * 100).toFixed(1)}%`;
+const MEASURES: Record<"market" | "kids" | "parks" | "homes", { value: (m: StateMarket) => number; show: (m: StateMarket) => string }> = {
+  market: { value: (m) => m.score, show: (m) => `#${m.rank} (${Math.round(m.score)})` },
+  kids: { value: (m) => m.kidsGrowth, show: (m) => pct1(m.kidsGrowth) },
+  parks: { value: (m) => m.parksPerResident, show: (m) => `$${Math.round(m.parksPerResident)}` },
+  homes: { value: (m) => m.homesPer1000, show: (m) => m.homesPer1000.toFixed(1) },
+};
+
+export function PartnerMaps({ territories, states, market, view, viewHref, marketSources }: {
+  territories: TerritoryMap;
+  states: StateRanking[];
+  market: StateMarket[];
+  view: MapView;
+  viewHref: (view: MapView) => string;
+  marketSources: { label: string; url: string }[];
+}) {
   const covered = Object.entries(territories.states);
   const exclusive = covered.filter(([, s]) => s.exclusive.length > 0);
   const uncovered = US_STATES.filter((s) => !territories.states[s.code]).map((s) => s.code);
@@ -61,6 +92,26 @@ export function PartnerMaps({ territories, states }: { territories: TerritoryMap
       return [[code, { fill: style.color, label: row.classification !== "Monitor", title }]];
     }),
   );
+
+  const pipeline = new Map([...byState].map(([code, row]) => [code, row.openAmount]));
+  const gaps = marketGaps(market, { covered: new Set(Object.keys(territories.states)), openPipeline: pipeline });
+  const marketTitle = (m: StateMarket) => [
+    `${m.name}: market #${m.rank} of ${market.length} (${Math.round(m.score)})`,
+    `Kids 0–14: ${formatCompactAmount(m.kids).replace("$", "")} (${Math.round(m.kidsShare * 100)}% of residents), ${pct1(m.kidsGrowth)} by 2030`,
+    `Local park construction: $${Math.round(m.parksPerResident)} per resident (2022)`,
+    `New homes permitted: ${m.homesPer1000.toFixed(1)} per 1,000 residents (2025)`,
+    territories.states[m.code] ? `IDS open independent pipeline ${formatCompactAmount(pipeline.get(m.code) ?? 0)}` : "No active IDS partner",
+  ].join("\n");
+  const measure = view in MEASURES ? MEASURES[view as keyof typeof MEASURES] : null;
+  const sorted = measure ? [...market].sort((a, b) => measure.value(b) - measure.value(a) || a.name.localeCompare(b.name)) : [];
+  // Quintiles by rank, strongest darkest.
+  const quintile = (m: StateMarket) => 4 - Math.min(4, Math.floor((sorted.indexOf(m) * 5) / sorted.length));
+  const mapFills: Record<string, StateFill> =
+    view === "focus" ? focusFills
+    : view === "gaps" ? Object.fromEntries([...gaps].map(([code, gap]) => [code, { fill: GAP_COLORS[gap], label: true, title: `${gap}\n${marketTitle(market.find((m) => m.code === code)!)}` }]))
+    : Object.fromEntries(market.map((m) => [m.code, { fill: RAMP[quintile(m)], label: quintile(m) === 4, title: marketTitle(m) }]));
+  const band = (q: number) => sorted.filter((m) => quintile(m) === q);
+  const w = (k: keyof typeof MARKET_WEIGHTS) => `${Math.round(MARKET_WEIGHTS[k] * 100)}%`;
 
   return (
     <div className="grid gap-6 xl:grid-cols-2">
@@ -110,8 +161,23 @@ export function PartnerMaps({ territories, states }: { territories: TerritoryMap
         </div>
       </Panel>
 
-      <Panel title="Where to focus" aside="Independent market, Site State of each project">
-        <UsMap id="focus" states={focusFills} label="Map of US states colored by where to focus: accelerate, protect and clean up, rescue or dispose, or monitor" />
+      <Panel title="Where to focus" aside={view === "focus" ? "Independent market, Site State of each project" : "Public demographics by state, with IDS coverage"}>
+        <nav aria-label="Map view" className="mb-3 flex flex-wrap gap-1.5">
+          {(Object.keys(MAP_VIEWS) as MapView[]).map((v) => (
+            <Link
+              key={v}
+              href={viewHref(v)}
+              scroll={false}
+              aria-current={v === view ? "true" : undefined}
+              className={`rounded-full px-2.5 py-1 text-[12px] font-medium ring-1 transition ${v === view ? "bg-brand text-white ring-brand" : "bg-surface text-body ring-line hover:ring-line-strong"}`}
+            >
+              {MAP_VIEWS[v]}
+            </Link>
+          ))}
+        </nav>
+        {view === "focus" ? (
+          <>
+        <UsMap id="focus" states={mapFills} label="Map of US states colored by where to focus: accelerate, protect and clean up, rescue or dispose, or monitor" />
         <div className="mt-3 space-y-3">
           <MapLegend
             items={[
@@ -137,6 +203,43 @@ export function PartnerMaps({ territories, states }: { territories: TerritoryMap
             </li>
           </ul>
         </div>
+          </>
+        ) : (
+          <>
+            <UsMap id="focus" states={mapFills} label={`Map of US states by ${MAP_VIEWS[view].toLowerCase()}`} />
+            <div className="mt-3 space-y-3">
+              <MapLegend
+                items={view === "gaps"
+                  ? [{ color: GAP_COLORS["No partner"], label: "Strong market, no partner" }, { color: GAP_COLORS["Thin pipeline"], label: "Strong market, thin pipeline" }, { color: "#f1f0eb", label: "Not a gap" }]
+                  : [4, 3, 2, 1, 0].map((q) => ({ color: RAMP[q], label: band(q).length ? `${measure!.show(band(q)[band(q).length - 1])} to ${measure!.show(band(q)[0])}` : "" }))}
+              />
+              <ul className="space-y-1 text-[12px] text-muted">
+                {view === "gaps" ? (
+                  (["No partner", "Thin pipeline"] as const).map((g) => (
+                    <li key={g}>
+                      <span className="font-medium text-ink">Strong market, {g.toLowerCase()}:</span>{" "}
+                      {[...gaps].filter(([, x]) => x === g).map(([code]) => code).sort().join(", ") || "none"}
+                    </li>
+                  ))
+                ) : (
+                  <li><span className="font-medium text-ink">Top 10:</span> {sorted.slice(0, 10).map((m) => `${m.code} ${measure!.show(m)}`).join(", ")}</li>
+                )}
+                <li>
+                  Market potential blends kids 0–14 growth to 2030 ({w("kidsGrowth")}), local park construction spending per resident ({w("parksPerResident")}), new homes per
+                  1,000 residents ({w("homesPer1000")}) and number of kids today ({w("kids")}), each ranked across the 50 states and DC. Gaps are the strongest third of markets
+                  where no active partner covers the state, or IDS&apos;s independent open pipeline is below the median state&apos;s. Hover a state for its numbers.
+                </li>
+                <li>
+                  Sources:{" "}
+                  {marketSources.map((src, i) => (
+                    <span key={src.url}>{i ? "; " : ""}<a href={src.url} className="underline hover:text-ink" target="_blank" rel="noreferrer">{src.label}</a></span>
+                  ))}
+                  .
+                </li>
+              </ul>
+            </div>
+          </>
+        )}
       </Panel>
     </div>
   );

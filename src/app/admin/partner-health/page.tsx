@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PartnerMaps } from "@/components/admin/partner-maps";
+import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
 import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, EmptyState, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDate, formatDateTime } from "@/lib/format";
@@ -35,14 +35,15 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
   const tier = TIERS.find((t) => t === one("tier"));
   const risk = RISK_LEVELS.find((r) => r === one("risk"));
   const sortKey = one("sort") && SORTS[one("sort")!] ? one("sort")! : "score";
+  const mapView: MapView = one("map") && one("map")! in MAP_VIEWS ? (one("map") as MapView) : "focus";
 
-  const { partners, independentWinRate24, emailActivityAvailable, states, territories, asOf, syncedAt } = await getPartnerHealth();
+  const { partners, independentWinRate24, emailActivityAvailable, market, marketSources, states, territories, asOf, syncedAt } = await getPartnerHealth();
   const ofType = type ? partners.filter((p) => p.type === type) : partners;
   const shown = ofType.filter((p) => (!tier || p.tier === tier) && (!risk || p.riskLevel === risk)).sort(SORTS[sortKey].compare);
 
   // Links keep the other filters; choosing the active value again clears it.
   const href = (change: Record<string, string | undefined>) => {
-    const next = { type: typeKey, tier, risk, sort: sortKey === "score" ? undefined : sortKey, ...change };
+    const next = { type: typeKey, tier, risk, sort: sortKey === "score" ? undefined : sortKey, map: mapView === "focus" ? undefined : mapView, ...change };
     const params = new URLSearchParams(Object.entries(next).filter((e): e is [string, string] => Boolean(e[1])));
     return `/admin/partner-health${params.size ? `?${params}` : ""}`;
   };
@@ -66,7 +67,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
         <EmptyState title="No partner data yet" body="Run Refresh from Salesforce on the Salesforce page to load Distributor and Sales Rep Agency opportunities." />
       ) : (
         <>
-          <PartnerMaps territories={territories} states={states} />
+          <PartnerMaps territories={territories} states={states} market={market} marketSources={marketSources} view={mapView} viewHref={(v) => href({ map: v === "focus" ? undefined : v })} />
 
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {TIERS.map((t) => (
