@@ -7,6 +7,7 @@ import { refreshCatalogFromSalesforce } from "@/server/services/catalog-service"
 export async function resetDatabase() {
   await prisma.partnerOpportunity.deleteMany();
   await prisma.partnerAccount.deleteMany();
+  await prisma.partnerSyncState.deleteMany();
   await prisma.opportunitySnapshot.deleteMany();
   await prisma.campaignSelection.deleteMany();
   await prisma.opportunitySignal.deleteMany();

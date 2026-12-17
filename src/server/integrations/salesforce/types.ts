@@ -99,6 +99,8 @@ export type SalesforceOpportunityOutcome = {
 };
 
 /** A Distributor or Sales Rep Agency opportunity, open or closed, for Partner Health. */
+import type { EmailActivity } from "@/lib/partner-scorecard-v3";
+
 export type SalesforcePartnerOpportunity = {
   externalId: string;
   accountExternalId: string;
@@ -184,6 +186,9 @@ export interface SalesforceService {
 
   /** Every Distributor and Sales Rep Agency account with its territory fields (read-only). */
   getPartnerAccounts(): Promise<SalesforcePartnerAccount[]>;
+
+  /** Email counts per partner opportunity from EmailMessage, or null when the integration user can't read it (read-only, no email text). */
+  getPartnerEmailActivity(asOf: Date): Promise<Map<string, EmailActivity> | null>;
 
   getOpportunity(externalId: string): Promise<SalesforceOpportunity | null>;
 

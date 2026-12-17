@@ -18,6 +18,7 @@ import {
   type SalesforceWriteReadiness,
 } from "../types";
 import { fetchIdentity, requestAccessToken } from "./auth";
+import { emailActivityFromMessages, type EmailActivity } from "@/lib/partner-scorecard-v3";
 
 /**
  * ===========================================================================
@@ -312,6 +313,23 @@ export class LiveSalesforceService implements SalesforceService {
       nonExclusiveTerritory: row.non_exclusive_terriotry__c?.trim() || null,
       affiliated: row.Playcore_Affiliate__c === true,
     }));
+  }
+
+  async getPartnerEmailActivity(asOf: Date): Promise<Map<string, EmailActivity> | null> {
+    // Needs read on EmailMessage (a separate Salesforce permission); without it Communication stays neutral.
+    const fields = await this.visibleFields("EmailMessage");
+    if (!["RelatedToId", "ThreadIdentifier", "Incoming", "MessageDate"].every((f) => fields.has(f))) {
+      console.warn("[salesforce] EmailMessage not readable; partner communication left neutral");
+      return null;
+    }
+    // Dates, direction and thread only; never subject or body.
+    const rows = await this.query<{ RelatedToId: string; ThreadIdentifier: string | null; Incoming: boolean; MessageDate: string }>(
+      "SELECT RelatedToId, ThreadIdentifier, Incoming, MessageDate FROM EmailMessage WHERE MessageDate = LAST_N_DAYS:365 AND RelatedTo.Type = 'Opportunity'",
+    );
+    return emailActivityFromMessages(
+      rows.map((r) => ({ relatedToId: r.RelatedToId, threadId: r.ThreadIdentifier ?? r.RelatedToId, incoming: r.Incoming === true, messageDate: new Date(r.MessageDate) })),
+      asOf,
+    );
   }
 
   private async visibleFields(sobject: string): Promise<Set<string>> {

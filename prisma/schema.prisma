@@ -494,6 +494,10 @@ model PartnerOpportunity {
   wonDate           DateTime?
   /// Salesforce CloseDate; dates Closed Lost deals for the v3 win rate.
   closeDate         DateTime?
+  /// Partner-sent emails logged on this opportunity in the last 90 days (Salesforce EmailMessage; counts only, no email text).
+  partnerEmailsLast90 Int     @default(0)
+  /// Hours each partner reply took after an IDS email, last 12 months.
+  replyHours        Float[]   @default([])
   lastActivityDate  DateTime?
   syncedAt          DateTime  @default(now())
 
@@ -502,6 +506,13 @@ model PartnerOpportunity {
 
 /// Every Distributor and Sales Rep Agency account with its territory fields,
 /// replaced on each Salesforce refresh. Feeds the Partner Health territory map.
+/// One row (id 1): whether the last refresh could read Salesforce email activity.
+model PartnerSyncState {
+  id                     Int      @id @default(1)
+  emailActivityAvailable Boolean  @default(false)
+  syncedAt               DateTime @default(now())
+}
+
 model PartnerAccount {
   externalId            String   @id
   name                  String

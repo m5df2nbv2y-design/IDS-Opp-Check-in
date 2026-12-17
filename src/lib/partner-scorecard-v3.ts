@@ -14,6 +14,32 @@ export const SCORECARD_V3_WEIGHTS = {
 /** Per opportunity, from Salesforce EmailMessage: partner-sent emails in the last 90 days, and hours each partner reply took. */
 export type EmailActivity = { partnerEmailsLast90: number; replyHours: number[] };
 
+export type EmailMessageSummary = { relatedToId: string; threadId: string; incoming: boolean; messageDate: Date };
+
+/**
+ * Per opportunity: partner (incoming) emails in the 90 days before asOf, and the
+ * hours each partner reply took when it directly follows an IDS email in its thread.
+ */
+export function emailActivityFromMessages(messages: EmailMessageSummary[], asOf: Date): Map<string, EmailActivity> {
+  const result = new Map<string, EmailActivity>();
+  const threads = new Map<string, EmailMessageSummary[]>();
+  for (const m of messages) {
+    const a = result.get(m.relatedToId) ?? { partnerEmailsLast90: 0, replyHours: [] };
+    if (m.incoming && m.messageDate.getTime() > asOf.getTime() - 90 * DAY && m.messageDate <= asOf) a.partnerEmailsLast90 += 1;
+    result.set(m.relatedToId, a);
+    const key = `${m.relatedToId}|${m.threadId}`;
+    threads.set(key, [...(threads.get(key) ?? []), m]);
+  }
+  for (const thread of threads.values()) {
+    thread.sort((x, y) => x.messageDate.getTime() - y.messageDate.getTime());
+    thread.forEach((m, i) => {
+      const prev = thread[i - 1];
+      if (m.incoming && prev && !prev.incoming) result.get(m.relatedToId)!.replyHours.push((m.messageDate.getTime() - prev.messageDate.getTime()) / 3_600_000);
+    });
+  }
+  return result;
+}
+
 export type PartnerScoreV3 = {
   key: string; name: string; type: string; affiliated: boolean;
   wonAmountT12: number; wonAmountPrior: number; growth: number | null;

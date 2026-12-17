@@ -14,6 +14,7 @@ import {
   type SalesforceRep,
   type SalesforceService,
 } from "../types";
+import type { EmailActivity } from "@/lib/partner-scorecard-v3";
 import { MOCK_ACCOUNTS, MOCK_CONTACTS, MOCK_OPPORTUNITIES, MOCK_USERS } from "./mock-data";
 
 const MOCK_INSTANCE_URL = "https://ids-demo.my.salesforce.com";
@@ -188,6 +189,12 @@ export class MockSalesforceService implements SalesforceService {
       }));
       return [...history, ...current];
     });
+  }
+
+  /** Made-up email activity: every other open partner opportunity has partner emails and a few replies. */
+  async getPartnerEmailActivity(): Promise<Map<string, EmailActivity> | null> {
+    const open = (await this.getPartnerOpportunities()).filter((o) => o.closeDate === null && !o.isWon);
+    return new Map(open.map((o, i): [string, EmailActivity] => [o.externalId, i % 2 ? { partnerEmailsLast90: 0, replyHours: [] } : { partnerEmailsLast90: 1 + (i % 4), replyHours: [1 + (i % 5), 3 + (i % 7), 24 + i % 48] }]));
   }
 
   /** Made-up territories for the mock partners: one exclusive, the rest authorized. */

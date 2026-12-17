@@ -12,14 +12,24 @@ import { getSalesforceService } from "@/server/integrations/salesforce";
  */
 export async function syncPartnerOpportunities(): Promise<number> {
   const salesforce = getSalesforceService();
-  const [rows, accounts] = await Promise.all([salesforce.getPartnerOpportunities(), salesforce.getPartnerAccounts()]);
+  const asOf = mountainToday();
+  const [rows, accounts, email] = await Promise.all([
+    salesforce.getPartnerOpportunities(),
+    salesforce.getPartnerAccounts(),
+    // Email is extra: a failure leaves Communication neutral rather than failing the refresh.
+    salesforce.getPartnerEmailActivity(asOf).catch((error) => {
+      console.error("[partner-health] email activity read failed", error);
+      return null;
+    }),
+  ]);
   const unique = [...new Map(rows.map((row) => [row.externalId, row])).values()];
   const syncedAt = new Date();
   // 1,000 rows a statement keeps each insert well under Postgres's 65,535 bind-parameter limit.
   const chunks = Array.from({ length: Math.ceil(unique.length / 1000) }, (_, i) => unique.slice(i * 1000, (i + 1) * 1000));
   await prisma.$transaction([
     prisma.partnerOpportunity.deleteMany(),
-    ...chunks.map((chunk) => prisma.partnerOpportunity.createMany({ data: chunk.map((row) => ({ ...row, syncedAt })) })),
+    ...chunks.map((chunk) => prisma.partnerOpportunity.createMany({ data: chunk.map((row) => ({ ...row, ...(email?.get(row.externalId) ?? {}), syncedAt })) })),
+    prisma.partnerSyncState.upsert({ where: { id: 1 }, create: { emailActivityAvailable: email !== null, syncedAt }, update: { emailActivityAvailable: email !== null, syncedAt } }),
     prisma.partnerAccount.deleteMany(),
     prisma.partnerAccount.createMany({ data: [...new Map(accounts.map((a) => [a.externalId, { ...a, syncedAt }])).values()] }),
   ]);
