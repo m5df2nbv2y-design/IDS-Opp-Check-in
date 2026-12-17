@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { scorePartners, type PartnerOpportunityInput } from "@/lib/partner-scorecard";
+import { compareScorecards, scorePartnersV3, type EmailActivity } from "@/lib/partner-scorecard-v3";
 import { mountainToday } from "@/lib/focus";
 import { rankStates } from "@/lib/state-rankings";
 import { partnerTerritories } from "@/lib/territories";
@@ -39,18 +40,22 @@ export async function syncPartnerOpportunities(): Promise<number> {
 /** Today as a Mountain-time calendar day at UTC midnight, matching the stored dates. */
 export { mountainToday };
 
-async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null }> {
-  const rows = await prisma.partnerOpportunity.findMany();
+async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null; email: Map<string, EmailActivity> | null }> {
+  const [rows, state] = await Promise.all([prisma.partnerOpportunity.findMany(), prisma.partnerSyncState.findUnique({ where: { id: 1 } })]);
+  const email = state?.emailActivityAvailable ? new Map(rows.map((r) => [r.externalId, { partnerEmailsLast90: r.partnerEmailsLast90, replyHours: r.replyHours }])) : null;
   const inputs = rows.map((row) => ({ ...row, accountKey: row.accountExternalId }));
   const syncedAt = rows.reduce<Date | null>((latest, row) => (!latest || row.syncedAt > latest ? row.syncedAt : latest), null);
-  return { inputs, syncedAt };
+  return { inputs, syncedAt, email };
 }
 
 export async function getPartnerHealth() {
-  const { inputs, syncedAt } = await loadInputs();
+  const { inputs, syncedAt, email } = await loadInputs();
   const asOf = mountainToday();
   const accounts = await prisma.partnerAccount.findMany();
-  return { ...scorePartners(inputs, asOf), states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
+  const v2 = scorePartners(inputs, asOf);
+  // v3 is a preview next to v2; nothing else reads it until Josh and the controller adopt it.
+  const comparison = compareScorecards(v2.partners, scorePartnersV3(inputs, asOf, email).partners);
+  return { ...v2, comparison, emailActivityAvailable: email !== null, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */

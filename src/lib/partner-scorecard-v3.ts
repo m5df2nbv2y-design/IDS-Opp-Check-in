@@ -5,7 +5,7 @@
  * Salesforce activity and logged email. Pure: same rows, date and email give the
  * same result. Spec: docs/superpowers/specs/2026-12-17-partner-scorecard-v3-design.md.
  */
-import { PARTNER_TYPES, SCORECARD_CONTROLS, median, percentile, slope, type PartnerOpportunityInput, type RiskLevel, type Tier } from "@/lib/partner-scorecard";
+import { PARTNER_TYPES, SCORECARD_CONTROLS, median, percentile, slope, type PartnerOpportunityInput, type PartnerScore, type RiskLevel, type Tier } from "@/lib/partner-scorecard";
 
 export const SCORECARD_V3_WEIGHTS = {
   wonAmount: 0.35, growth: 0.15, winRate: 0.15, timeToClose: 0.1, durationTrend: 0.05, communication: 0.1, pipelineActivity: 0.1,
@@ -139,4 +139,27 @@ export function scorePartnersV3(rows: PartnerOpportunityInput[], asOf: Date, ema
     return { key: acc.key, name: acc.name, type: acc.type, affiliated: acc.affiliated, ...measures, factors, score, tier, riskPoints, riskLevel, riskReasons: risks.filter(([hit]) => hit).map(([, , r]) => r) };
   });
   return { partners };
+}
+
+export type ScorecardComparisonRow = {
+  key: string; name: string; type: string;
+  v2Score: number; v2Tier: Tier; v3Score: number; v3Tier: Tier;
+  /** Tier steps from v2 to v3: +1 Core → Preferred, -2 Preferred → Develop; 0 for PlayCore affiliates. */
+  tierMove: number;
+  v3: PartnerScoreV3;
+};
+
+const TIER_RANK: Partial<Record<Tier, number>> = { Develop: 1, Core: 2, Preferred: 3, Strategic: 4 };
+
+/** v2 and v3 side by side for every partner scored by v3, biggest tier moves first. */
+export function compareScorecards(v2: Pick<PartnerScore, "key" | "score" | "tier">[], v3: PartnerScoreV3[]): ScorecardComparisonRow[] {
+  const old = new Map(v2.map((p) => [p.key, p]));
+  return v3
+    .flatMap((p) => {
+      const before = old.get(p.key);
+      if (!before) return [];
+      const move = (TIER_RANK[p.tier] ?? 0) && (TIER_RANK[before.tier] ?? 0) ? TIER_RANK[p.tier]! - TIER_RANK[before.tier]! : 0;
+      return [{ key: p.key, name: p.name, type: p.type, v2Score: before.score, v2Tier: before.tier, v3Score: p.score, v3Tier: p.tier, tierMove: move, v3: p }];
+    })
+    .sort((a, b) => Math.abs(b.tierMove) - Math.abs(a.tierMove) || a.name.localeCompare(b.name));
 }

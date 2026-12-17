@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PartnerMaps } from "@/components/admin/partner-maps";
+import { ScorecardComparison } from "@/components/admin/scorecard-comparison";
 import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, EmptyState, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDate, formatDateTime } from "@/lib/format";
@@ -34,7 +35,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
   const risk = RISK_LEVELS.find((r) => r === one("risk"));
   const sortKey = one("sort") && SORTS[one("sort")!] ? one("sort")! : "score";
 
-  const { partners, independentWinRate, states, territories, asOf, syncedAt } = await getPartnerHealth();
+  const { partners, independentWinRate, comparison, emailActivityAvailable, states, territories, asOf, syncedAt } = await getPartnerHealth();
   const ofType = type ? partners.filter((p) => p.type === type) : partners;
   const shown = ofType.filter((p) => (!tier || p.tier === tier) && (!risk || p.riskLevel === risk)).sort(SORTS[sortKey].compare);
 
@@ -172,6 +173,8 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
               </ul>
             </div>
           </Panel>
+
+          <ScorecardComparison rows={comparison} emailActivityAvailable={emailActivityAvailable} />
         </>
       )}
     </div>
