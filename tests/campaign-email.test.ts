@@ -47,7 +47,7 @@ describe("shared campaign email saving", () => {
   beforeEach(() => { vi.clearAllMocks(); tx.campaign.updateMany.mockResolvedValue({ count: 1 }); });
   it("saves custom copy only on the expected DRAFT revision and audits the actor", async () => {
     const result = await saveCampaignEmail("draft-example", 3, { mode: "custom", subject: "Hello", body: "Update please" }, "admin@example.invalid");
-    expect(tx.campaign.updateMany).toHaveBeenCalledWith({ where: { id: "draft-example", status: "DRAFT", emailRevision: 3 }, data: { emailSubject: "Hello", emailBody: "Update please", emailRevision: { increment: 1 } } });
+    expect(tx.campaign.updateMany).toHaveBeenCalledWith({ where: { id: "draft-example", status: "DRAFT", emailRevision: 3 }, data: { emailSubject: "Hello", emailBody: "Update please", emailNote: null, emailRevision: { increment: 1 } } });
     expect(result.revision).toBe(4);
     expect(tx.auditEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ actor: "admin@example.invalid", campaignId: "draft-example", type: "CAMPAIGN_EMAIL_DRAFTED" }) });
   });
@@ -60,8 +60,15 @@ describe("shared campaign email saving", () => {
     await expect(saveCampaignEmail("draft-example", 3, { mode: "custom", subject: "", body: "Hello" }, "admin@example.invalid")).rejects.toThrow();
     expect(tx.campaign.updateMany).not.toHaveBeenCalled();
   });
+  it("saves a custom personal note, trimmed, and an empty note as null", async () => {
+    await saveCampaignEmail("draft-example", 3, { mode: "custom", subject: "Hello", body: "Update", note: "  Hi there\r\n\r\nThanks!  " }, "admin@example.invalid");
+    expect(tx.campaign.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ emailNote: "Hi there\n\nThanks!" }) }));
+    expect(validateEmailCopy({ mode: "custom", subject: "Hello", body: "Update", note: "   " })).toEqual({ mode: "custom", subject: "Hello", body: "Update" });
+    expect(validateEmailCopy({ mode: "standard", note: "ignored" })).not.toHaveProperty("note");
+    expect(() => validateEmailCopy({ mode: "custom", subject: "Hello", body: "Update", note: "x".repeat(3001) })).toThrow();
+  });
   it("switching back to standard clears custom fields and increments revision", async () => {
     await saveCampaignEmail("draft-example", 4, { mode: "standard" }, "admin@example.invalid");
-    expect(tx.campaign.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { emailSubject: null, emailBody: null, emailRevision: { increment: 1 } } }));
+    expect(tx.campaign.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { emailSubject: null, emailBody: null, emailNote: null, emailRevision: { increment: 1 } } }));
   });
 });

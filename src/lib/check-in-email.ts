@@ -26,12 +26,13 @@ const FOOTER_PATH = "/brand/email-footer.jpg";
  * Josh's personal note, typed like an ordinary email above the branded card so
  * the invitation doesn't read as a mass mailing (Josh, 2026-12-08). Invitations only.
  */
-const personalNote = (name: string) => [
-  `Hi ${name},`,
+export const STANDARD_PERSONAL_NOTE = [
   "We're trying something new this year to make our project check-ins quicker. The link below has every project we have on file with you, and it should only take a minute or two to go through. If a project isn't one of yours, just skip it and we'll sort it out on our end.",
   "Give us a call at the office if you have any questions.",
   "Thanks!\nJosh and Jason",
-];
+].join("\n\n");
+/** Paragraphs split on blank lines; single line breaks stay inside a paragraph. */
+const personalNote = (name: string, note: string) => [`Hi ${name},`, ...note.split(/\n{2,}/)];
 
 /** Josh's Outlook signature, under the note (Josh, 2026-12-08). Plain lines, as Outlook shows it. */
 const SIGNATURE_LINES = ["Project Manager", "O: 970.641.1747 x1007", "C: 970.596.7030"];
@@ -73,7 +74,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
     campaignId: input.campaignId,
     contactId: input.contactId,
     text: [
-      [...personalNote(name), SIGNATURE_TEXT].join("\n\n"),
+      [...personalNote(name, copy.note ?? STANDARD_PERSONAL_NOTE), SIGNATURE_TEXT].join("\n\n"),
       "",
       "----------",
       "",
@@ -100,7 +101,7 @@ export function buildInviteEmail(input: CheckInEmailInput): OutboundEmail {
       buttonUrl: input.checkInUrl,
       note: "This link is personal to you and stops working when the check-in closes. Questions? Just reply to this email.",
       assetBaseUrl: input.assetBaseUrl,
-      personalNote: [...personalNote(escapeHtml(name)), SIGNATURE_HTML],
+      personalNote: [...personalNote(escapeHtml(name), copy.note ? escapeHtml(copy.note) : STANDARD_PERSONAL_NOTE), SIGNATURE_HTML],
     }),
   };
 }

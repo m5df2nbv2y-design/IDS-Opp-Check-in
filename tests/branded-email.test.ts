@@ -98,6 +98,16 @@ describe("personal note above the card (Josh, 2026-12-08)", () => {
     expect(text).toContain("Thanks!\nJosh and Jason");
   });
 
+  it("uses a campaign's own note in place of the standard one, escaped (Josh, 2026-12-17)", () => {
+    const copy = { mode: "custom" as const, subject: "Your projects in negotiation", body: "Quick update please.", note: "A few of your projects <b>are</b> in negotiation.\n\nThanks!\nJosh and Jason" };
+    const { html, text } = buildInviteEmail({ ...input, copy });
+    expect(html).not.toContain("We're trying something new this year");
+    expect(html).toContain(">A few of your projects &lt;b&gt;are&lt;/b&gt; in negotiation.</p>");
+    expect(html).toContain("Thanks!<br>Josh and Jason");
+    expect(html.indexOf("in negotiation.")).toBeLessThan(html.indexOf('class="card"'));
+    expect(text.startsWith("Hi Pat,\n\nA few of your projects <b>are</b> in negotiation.\n\nThanks!\nJosh and Jason\n\nJosh Young")).toBe(true);
+  });
+
   it("is not added to reminders", () => {
     expect(buildReminderEmail(input).html).not.toContain("We're trying something new this year");
   });

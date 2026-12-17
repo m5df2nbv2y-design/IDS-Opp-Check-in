@@ -11,6 +11,7 @@ export async function saveCampaignEmail(campaignId: string, revision: number, in
       data: {
         emailSubject: copy.mode === "custom" ? copy.subject : null,
         emailBody: copy.mode === "custom" ? copy.body : null,
+        emailNote: copy.note ?? null,
         emailRevision: { increment: 1 },
       },
     });
