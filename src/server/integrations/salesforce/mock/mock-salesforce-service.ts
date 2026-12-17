@@ -14,6 +14,7 @@ import {
   type SalesforceRep,
   type SalesforceService,
 } from "../types";
+import type { EmailActivity } from "@/lib/partner-scorecard-v3";
 import { MOCK_ACCOUNTS, MOCK_CONTACTS, MOCK_OPPORTUNITIES, MOCK_USERS } from "./mock-data";
 
 const MOCK_INSTANCE_URL = "https://ids-demo.my.salesforce.com";
@@ -159,6 +160,7 @@ export class MockSalesforceService implements SalesforceService {
       const history = Array.from({ length: 8 + Math.floor(rand() * 20) }, (_, i): SalesforcePartnerOpportunity => {
         const createdDate = day(2019 + Math.floor(rand() * 7), Math.floor(rand() * 330));
         const isWon = rand() < 0.2 + rand() * 0.3;
+        const closed = new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000);
         return {
           ...base,
           externalId: `${account.externalId}-h${i}`,
@@ -168,7 +170,8 @@ export class MockSalesforceService implements SalesforceService {
           amount: rand() < 0.05 ? null : Math.round(20_000 + rand() * 400_000),
           siteState: STATES[Math.floor(rand() * STATES.length)],
           createdDate,
-          wonDate: isWon ? new Date(createdDate.getTime() + Math.floor(30 + rand() * 300) * 86_400_000) : null,
+          wonDate: isWon ? closed : null,
+          closeDate: closed,
         };
       });
       const current = open.filter((o) => o.accountExternalId === account.externalId).map((o): SalesforcePartnerOpportunity => ({
@@ -181,10 +184,17 @@ export class MockSalesforceService implements SalesforceService {
         siteState: o.siteState ?? STATES[Math.floor(rand() * STATES.length)],
         createdDate: day(2025, Math.floor(rand() * 330)),
         wonDate: null,
+        closeDate: null,
         lastActivityDate: o.lastModifiedAt,
       }));
       return [...history, ...current];
     });
+  }
+
+  /** Made-up email activity: every other open partner opportunity has partner emails and a few replies. */
+  async getPartnerEmailActivity(): Promise<Map<string, EmailActivity> | null> {
+    const open = (await this.getPartnerOpportunities()).filter((o) => o.closeDate === null && !o.isWon);
+    return new Map(open.map((o, i): [string, EmailActivity] => [o.externalId, i % 2 ? { partnerEmailsLast90: 0, replyHours: [] } : { partnerEmailsLast90: 1 + (i % 4), replyHours: [1 + (i % 5), 3 + (i % 7), 24 + i % 48] }]));
   }
 
   /** Made-up territories for the mock partners: one exclusive, the rest authorized. */

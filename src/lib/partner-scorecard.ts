@@ -44,6 +44,8 @@ export type PartnerOpportunityInput = {
   createdDate: Date | null;
   /** close_date__c, "close won date". */
   wonDate: Date | null;
+  /** Salesforce CloseDate; v3 dates Closed Lost deals by it. v2 ignores it. */
+  closeDate?: Date | null;
   /** Null when Salesforce has no Amount; counted as 0. */
   amount: number | null;
   stageName: string;
@@ -93,7 +95,7 @@ const C = SCORECARD_CONTROLS;
 const DAY_MS = 86_400_000;
 const days = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / DAY_MS);
 
-function median(values: number[]): number | null {
+export function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
@@ -101,7 +103,7 @@ function median(values: number[]): number | null {
 }
 
 /** Least-squares slope of y on x (the workbook's Duration Slope Days/Yr). */
-function slope(points: [number, number][]): number | null {
+export function slope(points: [number, number][]): number | null {
   const n = points.length;
   if (n < 2) return null;
   const sx = points.reduce((s, [x]) => s + x, 0);
@@ -113,7 +115,7 @@ function slope(points: [number, number][]): number | null {
 }
 
 /** Mid-rank percentile: (below + ½·equal − ½) / max(1, peers − 1) × 100. `peers` includes v's own row when v is a peer. */
-function percentile(peers: number[], v: number, betterIsLower = false): number {
+export function percentile(peers: number[], v: number, betterIsLower = false): number {
   const better = peers.filter((p) => (betterIsLower ? p > v : p < v)).length;
   const equal = peers.filter((p) => p === v).length;
   return ((better + 0.5 * equal - 0.5) / Math.max(1, peers.length - 1)) * 100;

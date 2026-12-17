@@ -14,7 +14,7 @@ import type { PipelineReport } from "@/server/services/report-service";
  * rows — which a plain CSV or a minimal sheet writer cannot express.
  */
 
-const CURRENCY = '"$"#,##0';
+export const CURRENCY = '"$"#,##0';
 const DATE = "d mmm yyyy";
 const DATETIME = "d mmm yyyy h:mm AM/PM";
 const HEADER_FILL = brand.colors.primary.replace("#", "FF");
@@ -26,7 +26,7 @@ type ColumnSpec = {
   format?: string;
 };
 
-function addSheet(
+export function addSheet(
   workbook: ExcelJS.Workbook,
   name: string,
   columns: ColumnSpec[],

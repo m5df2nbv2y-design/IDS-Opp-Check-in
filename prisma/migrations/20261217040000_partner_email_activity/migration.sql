@@ -1,0 +1,9 @@
+ALTER TABLE "PartnerOpportunity" ADD COLUMN "partnerEmailsLast90" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "PartnerOpportunity" ADD COLUMN "replyHours" DOUBLE PRECISION[] DEFAULT ARRAY[]::DOUBLE PRECISION[];
+
+CREATE TABLE "PartnerSyncState" (
+    "id" INTEGER NOT NULL DEFAULT 1,
+    "emailActivityAvailable" BOOLEAN NOT NULL DEFAULT false,
+    "syncedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PartnerSyncState_pkey" PRIMARY KEY ("id")
+);

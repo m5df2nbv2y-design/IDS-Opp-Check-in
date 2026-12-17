@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { scorePartners, type PartnerOpportunityInput } from "@/lib/partner-scorecard";
+import { compareScorecards, scorePartnersV3, type EmailActivity } from "@/lib/partner-scorecard-v3";
 import { mountainToday } from "@/lib/focus";
 import { rankStates } from "@/lib/state-rankings";
 import { partnerTerritories } from "@/lib/territories";
@@ -12,14 +13,24 @@ import { getSalesforceService } from "@/server/integrations/salesforce";
  */
 export async function syncPartnerOpportunities(): Promise<number> {
   const salesforce = getSalesforceService();
-  const [rows, accounts] = await Promise.all([salesforce.getPartnerOpportunities(), salesforce.getPartnerAccounts()]);
+  const asOf = mountainToday();
+  const [rows, accounts, email] = await Promise.all([
+    salesforce.getPartnerOpportunities(),
+    salesforce.getPartnerAccounts(),
+    // Email is extra: a failure leaves Communication neutral rather than failing the refresh.
+    salesforce.getPartnerEmailActivity(asOf).catch((error) => {
+      console.error("[partner-health] email activity read failed", error);
+      return null;
+    }),
+  ]);
   const unique = [...new Map(rows.map((row) => [row.externalId, row])).values()];
   const syncedAt = new Date();
   // 1,000 rows a statement keeps each insert well under Postgres's 65,535 bind-parameter limit.
   const chunks = Array.from({ length: Math.ceil(unique.length / 1000) }, (_, i) => unique.slice(i * 1000, (i + 1) * 1000));
   await prisma.$transaction([
     prisma.partnerOpportunity.deleteMany(),
-    ...chunks.map((chunk) => prisma.partnerOpportunity.createMany({ data: chunk.map((row) => ({ ...row, syncedAt })) })),
+    ...chunks.map((chunk) => prisma.partnerOpportunity.createMany({ data: chunk.map((row) => ({ ...row, ...(email?.get(row.externalId) ?? {}), syncedAt })) })),
+    prisma.partnerSyncState.upsert({ where: { id: 1 }, create: { emailActivityAvailable: email !== null, syncedAt }, update: { emailActivityAvailable: email !== null, syncedAt } }),
     prisma.partnerAccount.deleteMany(),
     prisma.partnerAccount.createMany({ data: [...new Map(accounts.map((a) => [a.externalId, { ...a, syncedAt }])).values()] }),
   ]);
@@ -29,18 +40,22 @@ export async function syncPartnerOpportunities(): Promise<number> {
 /** Today as a Mountain-time calendar day at UTC midnight, matching the stored dates. */
 export { mountainToday };
 
-async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null }> {
-  const rows = await prisma.partnerOpportunity.findMany();
+async function loadInputs(): Promise<{ inputs: (PartnerOpportunityInput & { name: string; siteState: string | null })[]; syncedAt: Date | null; email: Map<string, EmailActivity> | null }> {
+  const [rows, state] = await Promise.all([prisma.partnerOpportunity.findMany(), prisma.partnerSyncState.findUnique({ where: { id: 1 } })]);
+  const email = state?.emailActivityAvailable ? new Map(rows.map((r) => [r.externalId, { partnerEmailsLast90: r.partnerEmailsLast90, replyHours: r.replyHours }])) : null;
   const inputs = rows.map((row) => ({ ...row, accountKey: row.accountExternalId }));
   const syncedAt = rows.reduce<Date | null>((latest, row) => (!latest || row.syncedAt > latest ? row.syncedAt : latest), null);
-  return { inputs, syncedAt };
+  return { inputs, syncedAt, email };
 }
 
 export async function getPartnerHealth() {
-  const { inputs, syncedAt } = await loadInputs();
+  const { inputs, syncedAt, email } = await loadInputs();
   const asOf = mountainToday();
   const accounts = await prisma.partnerAccount.findMany();
-  return { ...scorePartners(inputs, asOf), states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
+  const v2 = scorePartners(inputs, asOf);
+  // v3 is a preview next to v2; nothing else reads it until Josh and the controller adopt it.
+  const comparison = compareScorecards(v2.partners, scorePartnersV3(inputs, asOf, email).partners);
+  return { ...v2, comparison, emailActivityAvailable: email !== null, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */
