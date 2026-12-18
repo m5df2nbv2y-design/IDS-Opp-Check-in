@@ -130,6 +130,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             value={formatCompactAmount(results.movedForward.value)}
             count={results.movedForward.count}
             hint={results.movedBack.count > 0 ? `${results.movedBack.count} moved back` : undefined}
+            note="Contact moved it to a later stage (e.g. Proposal → Negotiation)"
             tone={results.movedForward.count > 0 ? "success" : "default"}
           /></Link>
           <Link href="/admin/analytics" className="rounded-card"><ValueTile

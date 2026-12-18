@@ -42,6 +42,8 @@ describe("dashboard layout", () => {
     for (const heading of ["Pipeline", "Check-ins", "Partners", "Markets", "Where to focus", "Target markets", "Pipeline by stage", "Recent campaigns"]) expect(html).toContain(heading);
     expect(html).toContain("Spring Check-In");
     expect(html).not.toContain("Your opportunity queue");
+    // Moved forward says what it counts (Josh, 17 Dec 2026).
+    expect(html).toContain("Contact moved it to a later stage (e.g. Proposal → Negotiation)");
   });
 
   it("puts sent campaigns with their progress above the opportunity queue on Campaigns", async () => {
