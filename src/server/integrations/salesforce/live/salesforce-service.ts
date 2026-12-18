@@ -301,7 +301,10 @@ export class LiveSalesforceService implements SalesforceService {
   async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null }> {
     // Custom fields are asked for only when visible: one hidden field would reject the whole query.
     const [opp, account, quote] = await Promise.all([this.visibleFields("Opportunity"), this.visibleFields("Account"), this.visibleFields("Quote")]);
-    const optional = (fields: string[], visible: Set<string>, prefix = "") => fields.filter((f) => visible.has(f)).map((f) => `, ${prefix}${f}`).join("");
+    // Picklists come back as their display labels ("Parks and Recreation", not "Public Park"), as the dashboard shows them.
+    const LABELLED = new Set(["customer_type__c", "Project_Type__c", "IPEMA_Category__c"]);
+    const optional = (fields: string[], visible: Set<string>, prefix = "") =>
+      fields.filter((f) => visible.has(f)).map((f) => (LABELLED.has(f) ? `, toLabel(${prefix}${f})` : `, ${prefix}${f}`)).join("");
     const oppFields = ["Probability", "LastStageChangeDate", "close_date__c", "Site_State__c", "customer_type__c", "Project_Type__c", "IPEMA_Category__c", "shopbuilt_or_sitebuilt__c", "Discount_Rate__c"];
     const missing = oppFields.filter((f) => !opp.has(f));
     if (missing.length) console.warn(`[salesforce] performance fields not visible: ${missing.join(", ")}`);
