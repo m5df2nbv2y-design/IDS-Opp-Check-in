@@ -97,8 +97,9 @@ export type TargetMarket = {
 const STRONG_TIERS = new Set(["Strategic", "Preferred"]);
 
 /**
- * The sales team's play for each strong market (top third), strongest first (Josh, 17 Dec 2026):
- * Recruit where no active partner covers it, Grow where pipeline is thin, Add rep where one
+ * The sales team's play for each strong market (top third) and every state without a rep,
+ * strongest first (Josh, 17 Dec 2026): Recruit where no independent rep covers it (a PlayCore
+ * affiliate alone is not representation), Grow where pipeline is thin, Add rep where one
  * independent partner carries it or none is Strategic or Preferred, otherwise Protect.
  */
 export function targetMarkets(
@@ -106,19 +107,22 @@ export function targetMarkets(
   ids: { territories: TerritoryMap["states"]; openPipeline: Map<string, number>; tiers: Map<string, string> },
 ): TargetMarket[] {
   const gaps = marketGaps(market, { covered: new Set(Object.keys(ids.territories)), openPipeline: ids.openPipeline });
+  const strong = Math.ceil(market.length / 3);
   return market
-    .filter((m) => m.rank <= Math.ceil(market.length / 3))
-    .sort((a, b) => a.rank - b.rank)
     .map((m) => {
       const t = ids.territories[m.code];
       const partners = t
         ? [...t.exclusive.map((name) => ({ name, exclusive: true })), ...t.authorized.map((name) => ({ name, exclusive: false }))].map((p) => ({ ...p, tier: ids.tiers.get(p.name) ?? null }))
         : [];
-      const independent = partners.filter((p) => p.tier !== "PlayCore Affiliate");
+      return { m, partners, independent: partners.filter((p) => p.tier !== "PlayCore Affiliate") };
+    })
+    .filter(({ m, independent }) => m.rank <= strong || independent.length === 0)
+    .sort((a, b) => a.m.rank - b.m.rank)
+    .map(({ m, partners, independent }) => {
       const openPipeline = ids.openPipeline.get(m.code) ?? 0;
       const gap = gaps.get(m.code);
       const [play, reason]: [MarketPlay, string] =
-        gap === "No partner" ? ["Recruit", "No active partner covers this state"]
+        independent.length === 0 ? ["Recruit", partners.length ? "Only a PlayCore affiliate covers this state" : "No active partner covers this state"]
         : gap === "Thin pipeline" ? ["Grow", "Independent open pipeline is below the median state's"]
         : independent.length <= 1 ? ["Add rep", "One independent partner carries this state"]
         : !independent.some((p) => p.tier && STRONG_TIERS.has(p.tier)) ? ["Add rep", "No Strategic or Preferred partner covers this state"]

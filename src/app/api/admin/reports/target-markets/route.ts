@@ -33,8 +33,8 @@ export async function GET() {
     open: t.openPipeline, kids: t.market.kids, growth: t.market.kidsGrowth, parks: Math.round(t.market.parksPerResident), homes: t.market.homesPer1000,
   })), { autoFilter: true });
   addSheet(workbook, "About", [{ header: "Note", key: "note", width: 120 }], [
-    { note: `As of ${asOf.toISOString().slice(0, 10)}. The strongest third of the 50 states and DC by market potential.` },
-    { note: "Plays: Recruit = no active partner; Grow = independent open pipeline below the median state's; Add rep = one independent partner, or none Strategic or Preferred; Protect = everything else." },
+    { note: `As of ${asOf.toISOString().slice(0, 10)}. The strongest third of the 50 states and DC by market potential, plus every state without an independent rep.` },
+    { note: "Plays: Recruit = no independent rep (any market rank; a PlayCore affiliate alone does not count); Grow = independent open pipeline below the median state's; Add rep = one independent partner, or none Strategic or Preferred; Protect = everything else." },
     { note: "Tiers are internal (Partner Scorecard v3). Do not share this workbook with reps; use the territory brief on each partner's page." },
     ...marketSources.map((s) => ({ note: `Source: ${s.label} (${s.url})` })),
   ]);
