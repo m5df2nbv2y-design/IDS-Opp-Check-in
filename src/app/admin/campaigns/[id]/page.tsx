@@ -488,7 +488,7 @@ export default async function CampaignDetailPage({ params, searchParams }: PageP
             Recording that a change is in Salesforce marks the response synced. It does not refresh the cached
             Salesforce data in this app, so the stage and close date shown here may be out of date. Before you
             prepare another campaign, run <strong>Refresh from Salesforce</strong> on the{" "}
-            <Link href="/admin/campaigns/new" className="font-medium text-brand hover:underline">New check-in</Link> page. That is a
+            <Link href="/admin/campaigns#queue" className="font-medium text-brand hover:underline">Campaigns</Link> page. That is a
             manual step: nothing in this app checks that it has been done.
           </p>
         </Card>

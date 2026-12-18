@@ -1,21 +1,6 @@
-import { inflateSync } from "node:zlib";
 import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
+import { pdfText } from "./pdf-text";
 
-/** The text drawn in a pdf-lib PDF: inflates each content stream and decodes its hex strings. */
-function pdfText(pdf: Uint8Array): string {
-  const raw = Buffer.from(pdf).toString("latin1");
-  const parts: string[] = [];
-  for (const match of raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/g)) {
-    let body: string;
-    try {
-      body = inflateSync(Buffer.from(match[1], "latin1")).toString("latin1");
-    } catch {
-      body = match[1];
-    }
-    for (const hex of body.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)) parts.push(Buffer.from(hex[1], "hex").toString("latin1"));
-  }
-  return parts.join("\n");
-}
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";

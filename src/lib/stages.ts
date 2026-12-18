@@ -60,9 +60,9 @@ export const OPEN_PIPELINE_STAGES = OPPORTUNITY_STAGES.filter(
   (stage) => !("closed" in stage && stage.closed),
 );
 
-/** The New check-in queue filtered to one open stage; none for a closed stage, which the queue cannot show. */
+/** The Campaigns queue filtered to one open stage; none for a closed stage, which the queue cannot show. */
 export function stageListHref(stage: string): string | undefined {
-  return OPEN_PIPELINE_STAGES.some((open) => open.value === stage) ? `/admin/campaigns/new?stage=${stage}#queue` : undefined;
+  return OPEN_PIPELINE_STAGES.some((open) => open.value === stage) ? `/admin/campaigns?stage=${stage}#queue` : undefined;
 }
 
 /** Whether a controlled stage means the opportunity is over. */

@@ -3,7 +3,7 @@ import { pluralize } from "@/lib/format";
 import type { listProblemsNeedingAttention } from "@/server/services/attention-service";
 import type { listSkippedForReview } from "@/server/services/skip-review-service";
 
-/** Campaign problems and skipped projects; shown on the Dashboard and on New check-in. */
+/** Campaign problems and skipped projects; shown on the Dashboard and on Campaigns. */
 export function AttentionBanners({ problems, skipped }: {
   problems: Awaited<ReturnType<typeof listProblemsNeedingAttention>>;
   skipped: Awaited<ReturnType<typeof listSkippedForReview>>;
