@@ -1,6 +1,6 @@
 import { ActionButton } from "@/components/admin/action-button";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
-import { COLUMNS, MonthColumns, OpportunityTable } from "@/components/admin/performance-charts";
+import { COLUMNS, MonthLine, OpportunityTable } from "@/components/admin/performance-charts";
 import { BarList, Card, EmptyState, Panel, StatTile, type BarListRow } from "@/components/ui/primitives";
 import { formatAmount, formatCompactAmount, pluralize } from "@/lib/format";
 import type { Bar } from "@/lib/performance";
@@ -57,10 +57,10 @@ export default async function PerformancePage() {
 
           <div className="grid gap-6 xl:grid-cols-2">
             <Panel title="Gross products won by month" aside={`${formatAmount(p.wonThisYear.amount)} in ${p.year}`}>
-              <MonthColumns months={p.wonByMonth} label={`Closed Won by month, ${p.year}`} />
+              <MonthLine months={p.wonByMonth} label={`Closed Won by month, ${p.year}`} />
             </Panel>
             <Panel title="Net total revenue by month" aside={p.netRevenueThisYear === null ? "Quotes not readable" : `${formatAmount(p.netRevenueThisYear)} in ${p.year}`}>
-              {p.netRevenueByMonth ? <MonthColumns months={p.netRevenueByMonth} label={`Net total revenue by month, ${p.year}`} /> : <p className="text-[13px] text-muted">The app can&apos;t read Salesforce quotes yet.</p>}
+              {p.netRevenueByMonth ? <MonthLine months={p.netRevenueByMonth} label={`Net total revenue by month, ${p.year}`} /> : <p className="text-[13px] text-muted">The app can&apos;t read Salesforce quotes yet.</p>}
             </Panel>
           </div>
 
