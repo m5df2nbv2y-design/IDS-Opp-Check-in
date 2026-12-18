@@ -31,6 +31,11 @@ describe("dashboard layout", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
+  it("offers Refresh from Salesforce on the Dashboard", async () => {
+    const html = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
+    expect(html).toContain("Refresh from Salesforce");
+  });
+
   it("shows the overview sections and Recent campaigns, and no opportunity queue", async () => {
     await launchCampaignAndCollectTokens("Spring Check-In");
     const html = await render();

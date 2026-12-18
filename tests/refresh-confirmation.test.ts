@@ -69,8 +69,8 @@ describe("last Salesforce refresh", () => {
     expect(last!.summary).toMatch(new RegExp(`across ${withOpen} organizations`));
   });
 
-  it("both refresh buttons show the line", () => {
-    for (const page of ["src/app/admin/campaigns/page.tsx", "src/app/admin/organizations/page.tsx"]) {
+  it("every refresh button shows the line, including the Dashboard's (Josh, 17 Dec 2026)", () => {
+    for (const page of ["src/app/admin/page.tsx", "src/app/admin/campaigns/page.tsx", "src/app/admin/organizations/page.tsx"]) {
       const source = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
       expect(source).toContain("<LastRefreshed");
       expect(source).toContain("getLastCatalogRefresh()");

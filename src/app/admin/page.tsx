@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ActionButton } from "@/components/admin/action-button";
 import { AttentionBanners } from "@/components/admin/attention-banners";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
@@ -16,6 +17,7 @@ import { getOrCreateDraft, listDraftAccounts } from "@/server/services/campaign-
 import { listCampaigns } from "@/server/services/campaign-service";
 import { getLastCatalogRefresh } from "@/server/services/catalog-service";
 import { getPartnerHealth } from "@/server/services/partner-health-service";
+import { refreshDiscoveryAction } from "./actions";
 import { listSkippedForReview } from "@/server/services/skip-review-service";
 
 export const dynamic = "force-dynamic";
@@ -62,9 +64,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
 
   return (
     <div className="space-y-8">
-      <div>
-        <h1 className="text-[24px] font-semibold tracking-tight text-ink">Dashboard</h1>
-        <LastRefreshed last={lastRefresh} />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[24px] font-semibold tracking-tight text-ink">Dashboard</h1>
+          <LastRefreshed last={lastRefresh} />
+        </div>
+        <ActionButton action={refreshDiscoveryAction} pendingLabel="Refreshing…" variant="secondary" size="sm">
+          ↻ Refresh from Salesforce
+        </ActionButton>
       </div>
 
       <AttentionBanners problems={problems} skipped={skipped} />
