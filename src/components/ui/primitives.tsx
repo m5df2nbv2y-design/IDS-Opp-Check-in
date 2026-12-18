@@ -178,6 +178,7 @@ export function ValueTile({
   value,
   count,
   hint,
+  note,
   tone = "default",
 }: {
   label: string;
@@ -185,6 +186,8 @@ export function ValueTile({
   /** Null when the count is genuinely unknown — rendered as "—", never as 0. */
   count: number | null;
   hint?: string;
+  /** A short line under the count saying what the tile counts. */
+  note?: string;
   tone?: "default" | "success" | "warning" | "danger";
 }) {
   const toneClass = {
@@ -205,6 +208,7 @@ export function ValueTile({
         {count === 1 ? "opportunity" : "opportunities"}
         {hint ? ` · ${hint}` : ""}
       </div>
+      {note ? <div className="mt-1 text-[12px] text-muted">{note}</div> : null}
     </Card>
   );
 }
