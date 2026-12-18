@@ -39,7 +39,7 @@ export function AgencyRecipientsPanel({ agencies }: { agencies: AgencyRecipients
         </p>
       </div>
       {agencies.length === 0 ? (
-        <p className="text-[13px] text-muted">Select opportunities on the Dashboard to see their organizations here.</p>
+        <p className="text-[13px] text-muted">Select opportunities on New check-in to see their organizations here.</p>
       ) : (
         <ul className="divide-y divide-line">
           {agencies.map((agency) => (

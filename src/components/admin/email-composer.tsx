@@ -97,7 +97,7 @@ export function EmailComposer({ campaignId, initial, selectedCount, compact = fa
             {dirty ? <p className="text-sm text-warning">{compact ? "Save this email before sending." : "Save these changes before reviewing recipients."}</p>
               : compact ? null
               : selectedCount > 0 ? <Link href="/admin/campaigns/review" className="inline-flex text-sm font-semibold text-brand underline">Review {selectedCount} selected opportunities →</Link>
-              : <Link href="/admin" className="inline-flex text-sm font-semibold text-brand underline">Choose opportunities on the Dashboard →</Link>}
+              : <Link href="/admin/campaigns/new" className="inline-flex text-sm font-semibold text-brand underline">Choose opportunities on New check-in →</Link>}
           </div>
           <EmailPreview copy={copy} />
         </div>

@@ -70,7 +70,7 @@ describe("last Salesforce refresh", () => {
   });
 
   it("both refresh buttons show the line", () => {
-    for (const page of ["src/app/admin/page.tsx", "src/app/admin/organizations/page.tsx"]) {
+    for (const page of ["src/app/admin/campaigns/new/page.tsx", "src/app/admin/organizations/page.tsx"]) {
       const source = readFileSync(new URL(`../${page}`, import.meta.url), "utf8");
       expect(source).toContain("<LastRefreshed");
       expect(source).toContain("getLastCatalogRefresh()");

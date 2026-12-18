@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CampaignTabs } from "@/components/admin/campaign-tabs";
 import { Card } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDay, pluralize } from "@/lib/format";
 import { requireAdminActor } from "@/server/auth/require-admin";
@@ -11,7 +12,7 @@ const STATUS = {
   COMPLETE: { label: "Complete", className: "bg-success-soft text-success border-success/25" },
 } as Record<string, { label: string; className: string } | undefined>;
 
-/** Every sent campaign, newest first. Drafts are the dashboard's working selection, so they stay off this list. */
+/** Campaigns → Sent: every sent campaign, newest first. Drafts are the New check-in working selection, so they stay off this list. */
 export default async function CampaignsPage() {
   await requireAdminActor();
   const sent = (await listCampaigns()).filter((campaign) => campaign.status !== "DRAFT");
@@ -23,18 +24,14 @@ export default async function CampaignsPage() {
           <h1 className="text-[24px] font-semibold tracking-tight text-ink">Campaigns</h1>
           <p className="mt-1 text-[14px] text-muted">Every check-in sent, newest first. Open one to review answers and approve Salesforce updates.</p>
         </div>
-        <Link
-          href="/admin"
-          className="inline-flex h-9 items-center rounded-lg bg-brand px-3.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-brand-dark"
-        >
-          Start a new campaign
-        </Link>
       </div>
+
+      <CampaignTabs current="sent" />
 
       {sent.length === 0 ? (
         <Card className="px-6 py-12 text-center">
           <p className="text-base font-semibold text-ink">No campaigns sent yet</p>
-          <p className="mt-1.5 text-sm text-muted">Select opportunities on the dashboard and send a check-in. It will appear here.</p>
+          <p className="mt-1.5 text-sm text-muted">Select opportunities on New check-in and send a check-in. It will appear here.</p>
         </Card>
       ) : (
         <Card as="section" className="overflow-hidden">

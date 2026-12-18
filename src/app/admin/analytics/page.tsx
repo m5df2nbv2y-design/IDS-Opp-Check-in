@@ -119,7 +119,7 @@ export default async function AnalyticsPage({ searchParams }: PageProps<"/admin/
       ) : (
         <EmptyState
           title="No campaign has been sent yet"
-          body="Select opportunities on the dashboard and send a check-in — the measurement story appears here."
+          body="Select opportunities on Campaigns → New check-in and send a check-in — the measurement story appears here."
         />
       )}
 

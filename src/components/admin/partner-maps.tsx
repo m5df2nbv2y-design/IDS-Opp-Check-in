@@ -45,13 +45,15 @@ const MEASURES: Record<"market" | "kids" | "parks" | "homes", { value: (m: State
   homes: { value: (m) => m.homesPer1000, show: (m) => m.homesPer1000.toFixed(1) },
 };
 
-export function PartnerMaps({ territories, states, market, view, viewHref, marketSources }: {
+export function PartnerMaps({ territories, states, market, view, viewHref, marketSources, only }: {
   territories: TerritoryMap;
   states: StateRanking[];
   market: StateMarket[];
   view: MapView;
   viewHref: (view: MapView) => string;
   marketSources: { label: string; url: string }[];
+  /** "focus" renders only the Where to focus panel (the Dashboard). */
+  only?: "focus";
 }) {
   const covered = Object.entries(territories.states);
   const exclusive = covered.filter(([, s]) => s.exclusive.length > 0);
@@ -113,54 +115,7 @@ export function PartnerMaps({ territories, states, market, view, viewHref, marke
   const band = (q: number) => sorted.filter((m) => quintile(m) === q);
   const w = (k: keyof typeof MARKET_WEIGHTS) => `${Math.round(MARKET_WEIGHTS[k] * 100)}%`;
 
-  return (
-    <div className="grid gap-6 xl:grid-cols-2">
-      <Panel title="Territories" aside={`${covered.length} states covered · ${exclusive.length} exclusive`}>
-        <UsMap id="territories" states={territoryFills} label="Map of US states covered by active reps and distributors, with exclusive territories marked" />
-        <div className="mt-3 space-y-3">
-          <MapLegend
-            items={[
-              { color: EXCLUSIVE, hatch: true, label: "Exclusive territory" },
-              { color: COVERAGE[0], label: "1 authorized partner" },
-              { color: COVERAGE[1], label: "2" },
-              { color: COVERAGE[2], label: "3 or more" },
-              { color: "#f1f0eb", label: "No partner" },
-            ]}
-          />
-          <div className="space-y-1 text-[12px] text-muted">
-            <p>
-              <span className="font-medium text-ink">Exclusive:</span>{" "}
-              {exclusive.length
-                ? Object.entries(exclusive.reduce<Record<string, string[]>>((m, [code, s]) => { for (const n of s.exclusive) (m[n] ??= []).push(code); return m; }, {}))
-                    .map(([name, codes]) => `${name} (${codes.join(", ")})`).join("; ")
-                : "none recorded"}
-            </p>
-            <p><span className="font-medium text-ink">No partner:</span> {uncovered.join(", ") || "none"}</p>
-            {territories.noTerritory.length ? (
-              <p><span className="font-medium text-ink">Active, no US territory recorded:</span> {territories.noTerritory.map((a) => a.name).join(", ")}</p>
-            ) : null}
-            <p><span className="font-medium text-ink">To keep exclusivity:</span> {EXCLUSIVITY_TERMS}.</p>
-            <p>
-              <span className="font-medium text-ink">National distributors</span> ({NATIONAL_DISTRIBUTORS.join(", ")}) may sell the IDS items in their own catalog in every territory, exclusive ones included.
-            </p>
-            {territories.differences.length ? (
-              <div className="rounded-md bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
-                <p className="font-medium text-ink">Salesforce differs from the signed agreements (the map follows the agreements):</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                  {territories.differences.map((d) => (
-                    <li key={`${d.name}-${d.note}`}><span className="text-ink">{d.name}</span>: {d.note}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            <p>
-              From signed agreements and authorization letters (Distribution &amp; Rep Framework, {REP_AGREEMENTS_AS_OF}) plus the Exclusive Territory and non-exclusive territory fields in Salesforce for active partners
-              (Rep Status Exclusive or Authorized); {territories.inactive} others (Unauthorized, Potential, Taboo, archive or blank, no agreement on file) are not shown. Hover a state for names.
-            </p>
-          </div>
-        </div>
-      </Panel>
-
+  const focusPanel = (
       <Panel title="Where to focus" aside={view === "focus" ? "Independent market, Site State of each project" : "Public demographics by state, with IDS coverage"}>
         <nav aria-label="Map view" className="mb-3 flex flex-wrap gap-1.5">
           {(Object.keys(MAP_VIEWS) as MapView[]).map((v) => (
@@ -241,6 +196,57 @@ export function PartnerMaps({ territories, states, market, view, viewHref, marke
           </>
         )}
       </Panel>
+  );
+  if (only === "focus") return focusPanel;
+  return (
+    <div className="grid gap-6 xl:grid-cols-2">
+      <Panel title="Territories" aside={`${covered.length} states covered · ${exclusive.length} exclusive`}>
+        <UsMap id="territories" states={territoryFills} label="Map of US states covered by active reps and distributors, with exclusive territories marked" />
+        <div className="mt-3 space-y-3">
+          <MapLegend
+            items={[
+              { color: EXCLUSIVE, hatch: true, label: "Exclusive territory" },
+              { color: COVERAGE[0], label: "1 authorized partner" },
+              { color: COVERAGE[1], label: "2" },
+              { color: COVERAGE[2], label: "3 or more" },
+              { color: "#f1f0eb", label: "No partner" },
+            ]}
+          />
+          <div className="space-y-1 text-[12px] text-muted">
+            <p>
+              <span className="font-medium text-ink">Exclusive:</span>{" "}
+              {exclusive.length
+                ? Object.entries(exclusive.reduce<Record<string, string[]>>((m, [code, s]) => { for (const n of s.exclusive) (m[n] ??= []).push(code); return m; }, {}))
+                    .map(([name, codes]) => `${name} (${codes.join(", ")})`).join("; ")
+                : "none recorded"}
+            </p>
+            <p><span className="font-medium text-ink">No partner:</span> {uncovered.join(", ") || "none"}</p>
+            {territories.noTerritory.length ? (
+              <p><span className="font-medium text-ink">Active, no US territory recorded:</span> {territories.noTerritory.map((a) => a.name).join(", ")}</p>
+            ) : null}
+            <p><span className="font-medium text-ink">To keep exclusivity:</span> {EXCLUSIVITY_TERMS}.</p>
+            <p>
+              <span className="font-medium text-ink">National distributors</span> ({NATIONAL_DISTRIBUTORS.join(", ")}) may sell the IDS items in their own catalog in every territory, exclusive ones included.
+            </p>
+            {territories.differences.length ? (
+              <div className="rounded-md bg-amber-50 px-3 py-2 ring-1 ring-amber-200">
+                <p className="font-medium text-ink">Salesforce differs from the signed agreements (the map follows the agreements):</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                  {territories.differences.map((d) => (
+                    <li key={`${d.name}-${d.note}`}><span className="text-ink">{d.name}</span>: {d.note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            <p>
+              From signed agreements and authorization letters (Distribution &amp; Rep Framework, {REP_AGREEMENTS_AS_OF}) plus the Exclusive Territory and non-exclusive territory fields in Salesforce for active partners
+              (Rep Status Exclusive or Authorized); {territories.inactive} others (Unauthorized, Potential, Taboo, archive or blank, no agreement on file) are not shown. Hover a state for names.
+            </p>
+          </div>
+        </div>
+      </Panel>
+
+      {focusPanel}
     </div>
   );
 }

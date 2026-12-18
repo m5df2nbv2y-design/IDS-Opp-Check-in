@@ -4,7 +4,7 @@ import { OPEN_PIPELINE_STAGES, stageListHref } from "@/lib/stages";
 describe("stageListHref", () => {
   it("opens the dashboard queue filtered to each open stage", () => {
     for (const stage of OPEN_PIPELINE_STAGES) {
-      expect(stageListHref(stage.value)).toBe(`/admin?stage=${stage.value}#queue`);
+      expect(stageListHref(stage.value)).toBe(`/admin/campaigns/new?stage=${stage.value}#queue`);
     }
   });
 

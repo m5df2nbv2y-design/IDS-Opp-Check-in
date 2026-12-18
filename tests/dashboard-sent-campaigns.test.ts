@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import AdminDashboardPage from "@/app/admin/page";
+import NewCheckInPage from "@/app/admin/campaigns/new/page";
 import { launchCampaignAndCollectTokens, resetDatabase } from "./fixtures";
 
-/** Sent campaigns sit near the top of the dashboard, above the opportunity queue (Josh, 2026-11-19; "Recent campaigns" since the 4 Dec redesign). */
+/**
+ * The Dashboard is an overview with Recent campaigns; the opportunity queue moved to
+ * Campaigns → New check-in (Josh, 17 Dec 2026).
+ */
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/server/auth/config", () => ({ auth: async () => session.current, DEV_BYPASS_ENABLED: false }));
@@ -26,13 +30,25 @@ describe("dashboard layout", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  it("shows Sent campaigns above the opportunity queue", async () => {
+  it("shows the overview sections and Recent campaigns, and no opportunity queue", async () => {
     await launchCampaignAndCollectTokens("Spring Check-In");
     const html = await render();
-    const sent = html.indexOf("Recent campaigns");
-    expect(sent).toBeGreaterThan(-1);
-    expect(sent).toBeLessThan(html.indexOf("Your opportunity queue"));
+    for (const heading of ["Pipeline", "Check-ins", "Partners", "Markets", "Where to focus", "Target markets", "Pipeline by stage", "Recent campaigns"]) expect(html).toContain(heading);
     expect(html).toContain("Spring Check-In");
+    expect(html).not.toContain("Your opportunity queue");
+  });
+
+  it("keeps the opportunity queue on Campaigns → New check-in, with the tabs", async () => {
+    const html = renderToStaticMarkup(await NewCheckInPage({ searchParams: Promise.resolve({}) } as never));
+    expect(html).toContain("Your opportunity queue");
+    expect(html).toContain('href="/admin/campaigns/new"');
+    expect(html).toContain('href="/admin/campaigns"');
+    expect(html).toContain("Refresh from Salesforce");
+  });
+
+  it("sends an old queue link on the Dashboard to the same list on New check-in", async () => {
+    await expect(AdminDashboardPage({ searchParams: Promise.resolve({ status: "needs_focus", stage: ["Proposal", "Specified"] }) } as never))
+      .rejects.toMatchObject({ digest: expect.stringContaining("/admin/campaigns/new?status=needs_focus&stage=Proposal&stage=Specified") });
   });
 
   it("says no campaigns have been sent before anything is sent", async () => {
