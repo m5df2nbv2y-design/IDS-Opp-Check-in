@@ -609,3 +609,62 @@ model RateLimitCounter {
 
   @@index([expiresAt])
 }
+
+/// Copy of the Salesforce opportunities behind the Performance tab (the "performance"
+/// dashboard): every open opportunity and every win from 1 January two years back, all
+/// account types. Replaced whole on each Refresh from Salesforce (Josh, 17 Dec 2026).
+model PerformanceOpportunity {
+  externalId          String    @id
+  name                String
+  accountName         String
+  /// Raw Account.Type.
+  accountType         String?
+  /// Account.Playcore_Affiliate__c.
+  affiliated          Boolean   @default(false)
+  ownerName           String?
+  stageName           String
+  isClosed            Boolean   @default(false)
+  isWon               Boolean   @default(false)
+  amount              Float?
+  probability         Float?
+  /// Salesforce CloseDate.
+  closeDate           DateTime?
+  /// close_date__c, "close won date".
+  wonDate             DateTime?
+  createdDate         DateTime?
+  lastStageChangeDate DateTime?
+  lastActivityDate    DateTime?
+  lastModifiedDate    DateTime?
+  siteState           String?
+  /// customer_type__c.
+  customerType        String?
+  /// Project_Type__c.
+  projectType         String?
+  /// IPEMA_Category__c.
+  ipemaCategory       String?
+  /// shopbuilt_or_sitebuilt__c: "shopbuilt" or "sitebuilt".
+  buildType           String?
+  /// Discount_Rate__c, a percent.
+  discountRate        Float?
+  syncedAt            DateTime  @default(now())
+}
+
+/// The syncing quote of each won PerformanceOpportunity (net revenue and IPEMA charts).
+model PerformanceQuote {
+  externalId            String   @id
+  opportunityExternalId String
+  /// Quote.Total_Price__c.
+  totalPrice            Float?
+  /// Quote.prod_net_disc__c.
+  netProductPrice       Float?
+  syncedAt              DateTime @default(now())
+
+  @@index([opportunityExternalId])
+}
+
+model PerformanceSyncState {
+  id              Int      @id @default(1)
+  /// False when the integration user cannot read Quote; the two quote charts say so.
+  quotesAvailable Boolean  @default(false)
+  syncedAt        DateTime @default(now())
+}

@@ -10,6 +10,8 @@ import {
   type SalesforceOpportunityOutcome,
   type SalesforcePartnerAccount,
   type SalesforcePartnerOpportunity,
+  type SalesforcePerformanceOpportunity,
+  type SalesforcePerformanceQuote,
   type SalesforceProviderInfo,
   type SalesforceRep,
   type SalesforceService,
@@ -189,6 +191,33 @@ export class MockSalesforceService implements SalesforceService {
       }));
       return [...history, ...current];
     });
+  }
+
+  /** Open mock opportunities plus the partners' made-up wins, with deterministic report fields and one syncing quote per win. */
+  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] }> {
+    const CUSTOMER = ["Parks and Recreation", "Schools", "Housing and Developers", "Daycare & Early Childhood"];
+    const IPEMA = ["Parks & Recreation", "Schools", "Housing & Developers", "Daycare & Early Childhood"];
+    const pick = <T,>(list: T[], key: string) => list[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
+    const [open, accounts, owners, partners] = await Promise.all([
+      prisma.mockSalesforceOpportunity.findMany({ where: { isClosed: false } }),
+      prisma.mockSalesforceAccount.findMany(),
+      prisma.mockSalesforceUser.findMany(),
+      this.getPartnerOpportunities(),
+    ]);
+    const accountOf = new Map(accounts.map((a) => [a.externalId, a]));
+    const ownerOf = new Map(owners.map((u) => [u.externalId, u.name]));
+    const extra = (id: string) => ({ customerType: pick(CUSTOMER, id), projectType: pick(["Components", "Custom Site"], id), ipemaCategory: pick(IPEMA, id), buildType: pick(["shopbuilt", "shopbuilt", "sitebuilt"], id), discountRate: pick([0, 10, 15, 20], id) });
+    const openRows = open.map((o): SalesforcePerformanceOpportunity => ({
+      externalId: o.externalId, name: o.name, accountName: accountOf.get(o.accountExternalId)?.name ?? "", accountType: accountOf.get(o.accountExternalId)?.type ?? null, affiliated: false,
+      ownerName: ownerOf.get(o.ownerExternalId) ?? null, stageName: o.stageName, isClosed: false, isWon: false, amount: o.amount, probability: pick([10, 25, 50, 90], o.externalId),
+      closeDate: o.closeDate, wonDate: null, createdDate: null, lastStageChangeDate: o.lastModifiedAt, lastActivityDate: o.lastModifiedAt, lastModifiedDate: o.lastModifiedAt, siteState: o.siteState, ...extra(o.externalId),
+    }));
+    const wins = partners.filter((p) => p.isWon && p.wonDate && p.wonDate >= since).map((p): SalesforcePerformanceOpportunity => ({
+      externalId: p.externalId, name: p.name, accountName: p.accountName, accountType: p.accountType, affiliated: p.affiliated, ownerName: null, stageName: "Closed Won", isClosed: true, isWon: true,
+      amount: p.amount, probability: 100, closeDate: p.wonDate, wonDate: p.wonDate, createdDate: p.createdDate, lastStageChangeDate: p.wonDate, lastActivityDate: p.lastActivityDate, lastModifiedDate: p.wonDate, siteState: p.siteState, ...extra(p.externalId),
+    }));
+    const quotes = wins.map((w): SalesforcePerformanceQuote => ({ externalId: `${w.externalId}-q`, opportunityExternalId: w.externalId, totalPrice: w.amount === null ? null : Math.round(w.amount * 0.94), netProductPrice: w.amount === null ? null : Math.round(w.amount * 0.55) }));
+    return { opportunities: [...openRows, ...wins], quotes };
   }
 
   /** Made-up email activity: every other open partner opportunity has partner emails and a few replies. */

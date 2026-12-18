@@ -17,6 +17,7 @@ import { getOrCreateDraft, listDraftAccounts } from "@/server/services/campaign-
 import { listCampaigns } from "@/server/services/campaign-service";
 import { getLastCatalogRefresh } from "@/server/services/catalog-service";
 import { getPartnerHealth } from "@/server/services/partner-health-service";
+import { getPerformance } from "@/server/services/performance-service";
 import { refreshDiscoveryAction } from "./actions";
 import { listSkippedForReview } from "@/server/services/skip-review-service";
 
@@ -41,7 +42,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
   const mapView: MapView = typeof params.map === "string" && params.map in MAP_VIEWS ? (params.map as MapView) : "focus";
 
   const draft = await getOrCreateDraft(await requireAdminActor());
-  const [accounts, campaigns, results, health, lastRefresh, problems, skipped] = await Promise.all([
+  const [accounts, campaigns, results, health, lastRefresh, problems, skipped, performance] = await Promise.all([
     listDraftAccounts(draft.id),
     listCampaigns(),
     getCampaignResults(),
@@ -49,6 +50,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
     getLastCatalogRefresh(),
     listProblemsNeedingAttention(),
     listSkippedForReview(),
+    getPerformance(),
   ]);
 
   const rows = accounts.flatMap((account) => account.opportunities);
@@ -75,6 +77,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
       </div>
 
       <AttentionBanners problems={problems} skipped={skipped} />
+
+      {performance.syncedAt ? (
+        <Section title={`Performance · ${performance.year}`} href="/admin/performance" link="Performance">
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <Link href="/admin/performance" className="rounded-card"><StatTile label={`Closed Won, ${performance.year} YTD`} value={formatCompactAmount(performance.wonThisYear.amount)} hint={`${performance.wonThisYear.count} ${pluralize(performance.wonThisYear.count, "deal")}`} tone="success" /></Link>
+            <Link href="/admin/performance" className="rounded-card"><StatTile label={`Net total revenue, ${performance.year}`} value={performance.netRevenueThisYear === null ? "—" : formatCompactAmount(performance.netRevenueThisYear)} hint="Syncing quotes' total price" /></Link>
+            <Link href="/admin/performance" className="rounded-card"><StatTile label="Closed this month" value={formatCompactAmount(performance.monthClosing.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.monthClosing.length} ${pluralize(performance.monthClosing.length, "deal")}`} /></Link>
+            <Link href="/admin/performance" className="rounded-card"><StatTile label="In Negotiation" value={formatCompactAmount(performance.negotiation.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.negotiation.length} ${pluralize(performance.negotiation.length, "opportunity", "opportunities")}`} /></Link>
+          </div>
+        </Section>
+      ) : null}
 
       <Section title="Pipeline" href="/admin/campaigns#queue" link="Campaigns">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

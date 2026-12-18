@@ -12,6 +12,8 @@ import {
   type SalesforceOpportunityOutcome,
   type SalesforcePartnerAccount,
   type SalesforcePartnerOpportunity,
+  type SalesforcePerformanceOpportunity,
+  type SalesforcePerformanceQuote,
   type SalesforceProviderInfo,
   type SalesforceRep,
   type SalesforceService,
@@ -294,6 +296,61 @@ export class LiveSalesforceService implements SalesforceService {
       closeDate: calendarDay(row.CloseDate),
       lastActivityDate: calendarDay(row.LastActivityDate),
     }));
+  }
+
+  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null }> {
+    // Custom fields are asked for only when visible: one hidden field would reject the whole query.
+    const [opp, account, quote] = await Promise.all([this.visibleFields("Opportunity"), this.visibleFields("Account"), this.visibleFields("Quote")]);
+    // Picklists come back as their display labels ("Parks and Recreation", not "Public Park"), as the dashboard shows them.
+    const LABELLED = new Set(["customer_type__c", "Project_Type__c", "IPEMA_Category__c"]);
+    const optional = (fields: string[], visible: Set<string>, prefix = "") =>
+      fields.filter((f) => visible.has(f)).map((f) => (LABELLED.has(f) ? `, toLabel(${prefix}${f})` : `, ${prefix}${f}`)).join("");
+    const oppFields = ["Probability", "LastStageChangeDate", "close_date__c", "Site_State__c", "customer_type__c", "Project_Type__c", "IPEMA_Category__c", "shopbuilt_or_sitebuilt__c", "Discount_Rate__c"];
+    const missing = oppFields.filter((f) => !opp.has(f));
+    if (missing.length) console.warn(`[salesforce] performance fields not visible: ${missing.join(", ")}`);
+    const day = since.toISOString().slice(0, 10);
+    const wonSince = (prefix: string) => `(${prefix}CloseDate >= ${day}${opp.has("close_date__c") ? ` OR ${prefix}close_date__c >= ${day}` : ""})`;
+    const rows = await this.query<PerformanceOpportunityRow>(
+      `SELECT Id, Name, StageName, IsClosed, IsWon, Amount, CloseDate, CreatedDate, LastActivityDate, LastModifiedDate, Owner.Name, Account.Name, Account.Type${optional(oppFields, opp)}${optional(["Playcore_Affiliate__c"], account, "Account.")}
+       FROM Opportunity WHERE IsClosed = false OR (IsWon = true AND ${wonSince("")})`,
+    );
+    const opportunities = rows.map((row): SalesforcePerformanceOpportunity => ({
+      externalId: row.Id,
+      name: row.Name,
+      accountName: row.Account?.Name ?? "",
+      accountType: row.Account?.Type ?? null,
+      affiliated: row.Account?.Playcore_Affiliate__c === true,
+      ownerName: row.Owner?.Name ?? null,
+      stageName: row.StageName ?? "",
+      isClosed: row.IsClosed === true,
+      isWon: row.IsWon === true,
+      amount: row.Amount ?? null,
+      probability: row.Probability ?? null,
+      closeDate: calendarDay(row.CloseDate),
+      wonDate: calendarDay(row.close_date__c),
+      createdDate: mountainDay(row.CreatedDate),
+      lastStageChangeDate: mountainDay(row.LastStageChangeDate),
+      lastActivityDate: calendarDay(row.LastActivityDate),
+      lastModifiedDate: mountainDay(row.LastModifiedDate),
+      siteState: row.Site_State__c?.trim() || null,
+      customerType: row.customer_type__c?.trim() || null,
+      projectType: row.Project_Type__c?.trim() || null,
+      ipemaCategory: row.IPEMA_Category__c?.trim() || null,
+      buildType: row.shopbuilt_or_sitebuilt__c?.trim() || null,
+      discountRate: row.Discount_Rate__c ?? null,
+    }));
+    if (!quote.has("Id")) {
+      console.warn("[salesforce] Quote not readable; the net revenue and IPEMA charts stay empty");
+      return { opportunities, quotes: null };
+    }
+    const quoteRows = await this.query<PerformanceQuoteRow>(
+      `SELECT Id, OpportunityId${optional(["Total_Price__c", "prod_net_disc__c"], quote)}
+       FROM Quote WHERE IsSyncing = true AND Opportunity.IsWon = true AND ${wonSince("Opportunity.")}`,
+    );
+    return {
+      opportunities,
+      quotes: quoteRows.map((row) => ({ externalId: row.Id, opportunityExternalId: row.OpportunityId, totalPrice: row.Total_Price__c ?? null, netProductPrice: row.prod_net_disc__c ?? null })),
+    };
   }
 
   async getPartnerAccounts(): Promise<SalesforcePartnerAccount[]> {
@@ -724,6 +781,32 @@ export class LiveSalesforceService implements SalesforceService {
     };
   }
 }
+
+type PerformanceOpportunityRow = {
+  Id: string;
+  Name: string;
+  StageName: string | null;
+  IsClosed: boolean | null;
+  IsWon: boolean | null;
+  Amount: number | null;
+  Probability?: number | null;
+  CloseDate: string | null;
+  CreatedDate: string | null;
+  LastStageChangeDate?: string | null;
+  LastActivityDate: string | null;
+  LastModifiedDate: string | null;
+  Owner?: { Name?: string | null } | null;
+  Account?: { Name?: string | null; Type?: string | null; Playcore_Affiliate__c?: boolean | null } | null;
+  close_date__c?: string | null;
+  Site_State__c?: string | null;
+  customer_type__c?: string | null;
+  Project_Type__c?: string | null;
+  IPEMA_Category__c?: string | null;
+  shopbuilt_or_sitebuilt__c?: string | null;
+  Discount_Rate__c?: number | null;
+};
+
+type PerformanceQuoteRow = { Id: string; OpportunityId: string; Total_Price__c?: number | null; prod_net_disc__c?: number | null };
 
 type PartnerOpportunityRow = {
   Id: string;

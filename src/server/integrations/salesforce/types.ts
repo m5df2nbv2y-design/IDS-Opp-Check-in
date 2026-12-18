@@ -101,6 +101,41 @@ export type SalesforceOpportunityOutcome = {
 /** A Distributor or Sales Rep Agency opportunity, open or closed, for Partner Health. */
 import type { EmailActivity } from "@/lib/partner-scorecard-v3";
 
+/** One opportunity behind the Performance tab (read-only). Dates are calendar days at UTC midnight. */
+export type SalesforcePerformanceOpportunity = {
+  externalId: string;
+  name: string;
+  accountName: string;
+  accountType: string | null;
+  affiliated: boolean;
+  ownerName: string | null;
+  stageName: string;
+  isClosed: boolean;
+  isWon: boolean;
+  amount: number | null;
+  probability: number | null;
+  closeDate: Date | null;
+  wonDate: Date | null;
+  createdDate: Date | null;
+  lastStageChangeDate: Date | null;
+  lastActivityDate: Date | null;
+  lastModifiedDate: Date | null;
+  siteState: string | null;
+  customerType: string | null;
+  projectType: string | null;
+  ipemaCategory: string | null;
+  buildType: string | null;
+  discountRate: number | null;
+};
+
+/** The syncing quote of a won opportunity (read-only). */
+export type SalesforcePerformanceQuote = {
+  externalId: string;
+  opportunityExternalId: string;
+  totalPrice: number | null;
+  netProductPrice: number | null;
+};
+
 export type SalesforcePartnerOpportunity = {
   externalId: string;
   accountExternalId: string;
@@ -183,6 +218,13 @@ export interface SalesforceService {
 
   /** Every opportunity of a Distributor or Sales Rep Agency account, open or closed (read-only). */
   getPartnerOpportunities(): Promise<SalesforcePartnerOpportunity[]>;
+
+  /**
+   * The Performance tab's data (read-only): every open opportunity and every win with a close or
+   * close-won date on or after `since`, all account types, plus the syncing quotes of those wins.
+   * `quotes` is null when the integration user cannot read Quote.
+   */
+  getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null }>;
 
   /** Every Distributor and Sales Rep Agency account with its territory fields (read-only). */
   getPartnerAccounts(): Promise<SalesforcePartnerAccount[]>;
