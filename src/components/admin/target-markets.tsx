@@ -6,7 +6,7 @@ import type { MarketPlay, TargetMarket } from "@/lib/state-market";
 // Same validated hues as the map; the play's name always shows beside its dot, so color is never alone.
 export const PLAY_COLORS: Record<MarketPlay, string> = { Recruit: "#f47230", Grow: "#00b894", "Add rep": "#257de0", Protect: "#b5b6ad" };
 const PLAY_NOTES: Record<MarketPlay, string> = {
-  Recruit: "no active partner: find one",
+  Recruit: "no rep: find one",
   Grow: "thin pipeline: work it with the partners there",
   "Add rep": "one independent partner, or none Strategic or Preferred: add a rep or support the one there",
   Protect: "healthy: keep doing what works",
@@ -20,7 +20,7 @@ export function TargetMarkets({ targets, partnerKeys }: { targets: TargetMarket[
     <div id="target-markets" className="scroll-mt-4">
     <Panel
       title="Target markets"
-      aside={<span>Strongest third of markets · <Link href="/api/admin/reports/target-markets" className="font-medium text-brand hover:underline">Excel</Link></span>}
+      aside={<span>Strongest third of markets, plus states without a rep · <Link href="/api/admin/reports/target-markets" className="font-medium text-brand hover:underline">Excel</Link></span>}
     >
       <ul className="mb-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted">
         {plays.map(([p, n]) => (

@@ -66,9 +66,11 @@ describe("targetMarkets", () => {
   const open = new Map([["UT", 4_000_000], ["ID", 50_000], ["CO", 5_000_000], ["AL", 3_000_000], ["AK", 1_000_000]]);
   const tiers = new Map([["Strong Rep", "Strategic"], ["Weak Rep", "Develop"], ["Affiliate", "PlayCore Affiliate"], ["Good Rep", "Preferred"]]);
 
-  it("gives every strong market one play, strongest first, and leaves the rest out", () => {
+  const coveredRest = Object.fromEntries(["01", "02", "04", "05", "06", "09"].map((code) => [code, { exclusive: [], authorized: ["Weak Rep"] }]));
+
+  it("gives every strong market one play, strongest first, and leaves the rest out when they have a rep", () => {
     const rows = targetMarkets(market, {
-      territories: { ID: { exclusive: [], authorized: ["Good Rep"] }, CO: { exclusive: ["Strong Rep"], authorized: ["Good Rep"] } },
+      territories: { ...coveredRest, ID: { exclusive: [], authorized: ["Good Rep"] }, CO: { exclusive: ["Strong Rep"], authorized: ["Good Rep"] } },
       openPipeline: open,
       tiers,
     });
@@ -93,6 +95,19 @@ describe("targetMarkets", () => {
     expect(play.CO.play).toBe("Add rep");
     expect(play.CO.reason).toMatch(/no Strategic or Preferred/i);
     expect(play.ID.play).toBe("Protect");
+  });
+  it("adds every state without a rep as Recruit, whatever its market rank, and counts a PlayCore affiliate as no rep (Josh, 17 Dec 2026)", () => {
+    const { "05": _ar, "09": _ct, ...rest } = coveredRest;
+    const rows = targetMarkets(market, {
+      territories: { ...rest, "05": { exclusive: [], authorized: ["Affiliate"] }, UT: { exclusive: ["Strong Rep"], authorized: ["Good Rep"] }, ID: { exclusive: [], authorized: ["Good Rep", "Strong Rep"] }, CO: { exclusive: ["Strong Rep"], authorized: ["Good Rep"] } },
+      openPipeline: new Map([["UT", 4_000_000], ["ID", 4_000_000], ["CO", 5_000_000], ["AL", 1]]),
+      tiers,
+    });
+    const recruit = rows.filter((r) => r.play === "Recruit");
+    expect(recruit.map((r) => r.market.code).sort()).toEqual(["05", "09"]);
+    expect(recruit.find((r) => r.market.code === "05")!.reason).toMatch(/only a PlayCore affiliate/i);
+    expect(recruit.find((r) => r.market.code === "09")!.reason).toMatch(/no active partner/i);
+    expect(rows.map((r) => r.market.rank)).toEqual([...rows.map((r) => r.market.rank)].sort((x, y) => x - y));
   });
 });
 

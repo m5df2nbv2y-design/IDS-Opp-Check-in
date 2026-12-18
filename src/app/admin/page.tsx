@@ -151,7 +151,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             view={mapView}
             viewHref={(v) => (v === "focus" ? "/admin" : `/admin?map=${v}`)}
           />
-          <Panel title="Target markets" aside="Strongest third of markets">
+          <Panel title="Target markets" aside="Strongest third of markets, plus states without a rep">
             <ul className="space-y-3 text-[13px]">
               {plays.map(({ play, states }) => (
                 <li key={play}>
