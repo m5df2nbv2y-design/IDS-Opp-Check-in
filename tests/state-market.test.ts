@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MARKET_WEIGHTS, marketGaps, scoreMarket, type StateMarketInput } from "@/lib/state-market";
+import { MARKET_WEIGHTS, marketGaps, partnerTerritory, scoreMarket, targetMarkets, type StateMarketInput } from "@/lib/state-market";
 import data from "@/data/state-market.json";
 
 const row = (fips: string, name: string, over: Partial<StateMarketInput> = {}): StateMarketInput => ({
@@ -52,5 +52,66 @@ describe("marketGaps", () => {
     expect(gaps.get("ID")).toBe("Thin pipeline");
     expect(gaps.has("CO")).toBe(false);
     expect(gaps.has("AL")).toBe(false);
+  });
+});
+
+describe("targetMarkets", () => {
+  // Nine states; the top third (3) are strong: UT, ID, CO in that order.
+  const market = scoreMarket([
+    row("49", "Utah", { kids2030: 220_000, parksCapital2022: 90_000_000, permits2025: 9_000 }),
+    row("16", "Idaho", { kids2030: 215_000, parksCapital2022: 80_000_000, permits2025: 8_500 }),
+    row("08", "Colorado", { kids2030: 210_000, parksCapital2022: 70_000_000, permits2025: 8_000 }),
+    ...["01", "02", "04", "05", "06", "09"].map((f, i) => row(f, `S${i}`, { kids2030: 150_000 })),
+  ]);
+  const open = new Map([["UT", 4_000_000], ["ID", 50_000], ["CO", 5_000_000], ["AL", 3_000_000], ["AK", 1_000_000]]);
+  const tiers = new Map([["Strong Rep", "Strategic"], ["Weak Rep", "Develop"], ["Affiliate", "PlayCore Affiliate"], ["Good Rep", "Preferred"]]);
+
+  it("gives every strong market one play, strongest first, and leaves the rest out", () => {
+    const rows = targetMarkets(market, {
+      territories: { ID: { exclusive: [], authorized: ["Good Rep"] }, CO: { exclusive: ["Strong Rep"], authorized: ["Good Rep"] } },
+      openPipeline: open,
+      tiers,
+    });
+    expect(rows.map((r) => [r.market.code, r.play])).toEqual([["UT", "Recruit"], ["ID", "Grow"], ["CO", "Protect"]]);
+    expect(rows[2].partners).toEqual([{ name: "Strong Rep", tier: "Strategic", exclusive: true }, { name: "Good Rep", tier: "Preferred", exclusive: false }]);
+    expect(rows[1].openPipeline).toBe(50_000);
+  });
+
+  it("asks for another rep when one independent partner carries it, or none is Strategic or Preferred", () => {
+    const rows = targetMarkets(market, {
+      territories: {
+        UT: { exclusive: ["Strong Rep"], authorized: ["Affiliate"] },
+        CO: { exclusive: [], authorized: ["Weak Rep", "Unscored Rep"] },
+        ID: { exclusive: [], authorized: ["Good Rep", "Strong Rep"] },
+      },
+      openPipeline: new Map([["UT", 4_000_000], ["ID", 4_000_000], ["CO", 5_000_000], ["AL", 1]]),
+      tiers,
+    });
+    const play = Object.fromEntries(rows.map((r) => [r.market.code, r]));
+    expect(play.UT.play).toBe("Add rep");
+    expect(play.UT.reason).toMatch(/one independent partner/i);
+    expect(play.CO.play).toBe("Add rep");
+    expect(play.CO.reason).toMatch(/no Strategic or Preferred/i);
+    expect(play.ID.play).toBe("Protect");
+  });
+});
+
+describe("partnerTerritory", () => {
+  const market = scoreMarket(data.states);
+  it("lists the partner's states with the market numbers and only that partner's own open pipeline there", () => {
+    const rows = partnerTerritory("Good Rep", {
+      territories: { UT: { exclusive: ["Good Rep"], authorized: [] }, ID: { exclusive: [], authorized: ["Good Rep", "Other"] }, CO: { exclusive: [], authorized: ["Other"] } },
+      market,
+      opportunities: [
+        { siteState: "UT", amount: 100_000, isOpen: true },
+        { siteState: "Utah", amount: 50_000, isOpen: true },
+        { siteState: "UT", amount: 999_000, isOpen: false },
+        { siteState: "UT", amount: null, isOpen: true },
+        { siteState: "CO", amount: 70_000, isOpen: true },
+      ],
+    });
+    expect(rows.map((r) => r.market.code)).toEqual(["UT", "ID"]);
+    expect(rows[0]).toMatchObject({ exclusive: true, openCount: 3, openAmount: 150_000 });
+    expect(rows[1]).toMatchObject({ exclusive: false, openCount: 0, openAmount: 0 });
   });
 });

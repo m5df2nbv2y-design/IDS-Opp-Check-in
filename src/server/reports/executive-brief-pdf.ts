@@ -51,7 +51,7 @@ type Column = {
   align?: "left" | "right";
 };
 
-class Brief {
+export class Brief {
   private readonly pages: PDFPage[] = [];
   private page!: PDFPage;
   private y = 0;
@@ -132,14 +132,14 @@ class Brief {
     });
   }
 
-  titleBlock(report: PipelineReport) {
-    this.text("Opportunity Check-In — Executive Pipeline Brief", {
+  titleBlock(title: string, generatedAt: Date) {
+    this.text(title, {
       size: 18,
       font: this.bold,
       color: COLOR.ink,
     });
     this.y -= 15;
-    this.text(`Generated ${formatTimestamp(report.generatedAt)}`, {
+    this.text(`Generated ${formatTimestamp(generatedAt)}`, {
       size: 9,
       color: COLOR.muted,
     });
@@ -276,7 +276,7 @@ class Brief {
   }
 
   /** Footers are stamped last, once the total page count is known. */
-  finish(report: PipelineReport) {
+  finish(label: string, generatedAt: Date) {
     this.pages.forEach((page, index) => {
       page.drawRectangle({ x: 0, y: 0, width: PAGE.width, height: 8, color: COLOR.orange });
       page.drawLine({
@@ -285,22 +285,22 @@ class Brief {
         thickness: 0.5,
         color: COLOR.line,
       });
-      page.drawText(`${brand.customer.name} · Executive Pipeline Brief`, {
+      page.drawText(`${brand.customer.name} · ${label}`, {
         x: MARGIN,
         y: 40,
         size: 7.5,
         font: this.regular,
         color: COLOR.muted,
       });
-      const label = `Page ${index + 1} of ${this.pages.length}`;
-      page.drawText(label, {
-        x: MARGIN + CONTENT_WIDTH - this.regular.widthOfTextAtSize(label, 7.5),
+      const pageLabel = `Page ${index + 1} of ${this.pages.length}`;
+      page.drawText(pageLabel, {
+        x: MARGIN + CONTENT_WIDTH - this.regular.widthOfTextAtSize(pageLabel, 7.5),
         y: 40,
         size: 7.5,
         font: this.regular,
         color: COLOR.muted,
       });
-      page.drawText(formatTimestamp(report.generatedAt), {
+      page.drawText(formatTimestamp(generatedAt), {
         x: MARGIN + CONTENT_WIDTH / 2 - 50,
         y: 40,
         size: 7.5,
@@ -376,19 +376,23 @@ const count = (value: number) => value.toLocaleString("en-US");
 /** The brief lists the largest answers; the workbook and the page carry them all. */
 const CUSTOMER_ROWS = 20;
 
-export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint8Array> {
+/** A new letterhead document; every brief starts here. */
+export async function openBrief(title: string, createdAt: Date): Promise<{ doc: PDFDocument; brief: Brief }> {
   const doc = await PDFDocument.create();
-  doc.setTitle(`${brand.companyName} ${brand.productName} — Executive Pipeline Brief`);
+  doc.setTitle(title);
   doc.setAuthor(`${brand.companyName} ${brand.productName}`);
-  doc.setCreationDate(report.generatedAt);
-
+  doc.setCreationDate(createdAt);
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const logo = await doc.embedPng(Buffer.from(LOGO_BASE64, "base64"));
-  const brief = new Brief(doc, regular, bold, logo);
+  return { doc, brief: new Brief(doc, regular, bold, logo) };
+}
+
+export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint8Array> {
+  const { doc, brief } = await openBrief(`${brand.companyName} ${brand.productName} — Executive Pipeline Brief`, report.generatedAt);
   const { summary } = report;
 
-  brief.titleBlock(report);
+  brief.titleBlock("Opportunity Check-In — Executive Pipeline Brief", report.generatedAt);
 
   // Section 1 — Executive Summary
   brief.heading("1. Executive summary");
@@ -566,6 +570,6 @@ export async function renderExecutiveBrief(report: PipelineReport): Promise<Uint
     }
   }
 
-  brief.finish(report);
+  brief.finish("Executive Pipeline Brief", report.generatedAt);
   return doc.save();
 }
