@@ -64,13 +64,22 @@ export function MonthLine({ months, label }: { months: Bar[]; label: string }) {
   );
 }
 
-type Column = { header: string; cell: (o: PerformanceOpportunity) => ReactNode; right?: boolean };
+/** `url` is the opportunity's Salesforce record, or null when no link is known. */
+type Column = { header: string; cell: (o: PerformanceOpportunity, url: string | null) => ReactNode; right?: boolean };
 
 const days = (from: Date | null, to: Date) => (from ? Math.max(0, Math.round((to.getTime() - from.getTime()) / 86_400_000)) : null);
 
 export const COLUMNS = {
   account: { header: "Account", cell: (o) => o.accountName } as Column,
-  opportunity: { header: "Project", cell: (o) => <span className="font-medium text-ink">{o.name}</span> } as Column,
+  opportunity: {
+    header: "Project",
+    cell: (o, url) =>
+      url ? (
+        <a href={url} target="_blank" rel="noreferrer" className="font-medium text-brand hover:underline">{o.name} ↗</a>
+      ) : (
+        <span className="font-medium text-ink">{o.name}</span>
+      ),
+  } as Column,
   stage: { header: "Stage", cell: (o) => o.stageName } as Column,
   amount: { header: "Amount", cell: (o) => (o.amount === null ? "—" : formatAmount(o.amount)), right: true } as Column,
   probability: { header: "Probability", cell: (o) => (o.probability === null ? "—" : `${o.probability}%`), right: true } as Column,
@@ -87,7 +96,7 @@ export const COLUMNS = {
   age: (today: Date): Column => ({ header: "Age (days)", cell: (o) => days(o.createdDate, today) ?? "—", right: true }),
 };
 
-export function OpportunityTable({ rows, columns, empty }: { rows: PerformanceOpportunity[]; columns: Column[]; empty: string }) {
+export function OpportunityTable({ rows, columns, empty, salesforceUrl }: { rows: PerformanceOpportunity[]; columns: Column[]; empty: string; salesforceUrl: (externalId: string) => string | null }) {
   if (rows.length === 0) return <p className="px-5 py-6 text-[13px] text-muted">{empty}</p>;
   return (
     <div className="overflow-x-auto">
@@ -103,7 +112,7 @@ export function OpportunityTable({ rows, columns, empty }: { rows: PerformanceOp
           {rows.map((o) => (
             <tr key={o.externalId}>
               {columns.map((c, i) => (
-                <td key={c.header} className={`py-2.5 ${i === 0 ? "px-5" : "pr-4"} ${c.right ? "text-right tabular-nums" : ""}`}>{c.cell(o)}</td>
+                <td key={c.header} className={`py-2.5 ${i === 0 ? "px-5" : "pr-4"} ${c.right ? "text-right tabular-nums" : ""}`}>{c.cell(o, salesforceUrl(o.externalId))}</td>
               ))}
             </tr>
           ))}
