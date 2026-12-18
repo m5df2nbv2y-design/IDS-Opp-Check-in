@@ -161,7 +161,7 @@ describe("the campaign page", () => {
       expect(html, `render ${render_}`).toContain(BANNER);
       expect(html).toContain(EXPLANATION);
       expect(html).toContain("manual step: nothing in this app checks that it has been done");
-      expect(html).toMatch(/href="\/admin"[^>]*>dashboard</);
+      expect(html).toMatch(/href="\/admin\/campaigns\/new"[^>]*>New check-in</);
       expect(html).toContain("Refresh from Salesforce");
       expect(html).toContain(ITEM_LINE);
       expect(html).not.toContain("It is in Salesforce");
