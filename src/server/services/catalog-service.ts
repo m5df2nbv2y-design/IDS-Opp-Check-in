@@ -4,6 +4,7 @@ import { getSalesforceService } from "@/server/integrations/salesforce";
 import { AUDIT_EVENTS, recordAudit } from "./audit-service";
 import { resolveRecipients } from "./recipient-resolution-service";
 import { syncPartnerOpportunities } from "./partner-health-service";
+import { syncPerformance } from "./performance-service";
 import { recordSnapshot, SNAPSHOT_SOURCES } from "./snapshot-service";
 
 export type CatalogRefreshResult = {
@@ -277,6 +278,13 @@ export async function refreshCatalogFromSalesforce(
     partnerOpportunities = await syncPartnerOpportunities();
   } catch (error) {
     console.error("[catalog] partner health sync failed", error);
+  }
+
+  // Performance is reporting only too: a failed read keeps the last copy and the refresh succeeds.
+  try {
+    await syncPerformance();
+  } catch (error) {
+    console.error("[catalog] performance sync failed", error);
   }
 
   const result: CatalogRefreshResult = {

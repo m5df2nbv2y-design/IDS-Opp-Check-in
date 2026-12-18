@@ -8,6 +8,9 @@ export async function resetDatabase() {
   await prisma.partnerOpportunity.deleteMany();
   await prisma.partnerAccount.deleteMany();
   await prisma.partnerSyncState.deleteMany();
+  await prisma.performanceOpportunity.deleteMany();
+  await prisma.performanceQuote.deleteMany();
+  await prisma.performanceSyncState.deleteMany();
   await prisma.opportunitySnapshot.deleteMany();
   await prisma.campaignSelection.deleteMany();
   await prisma.opportunitySignal.deleteMany();
