@@ -50,6 +50,13 @@ describe("dashboard layout", () => {
     expect(html).toContain("Search account");
   });
 
+  it("offers the close-out list on the Stale tab only", async () => {
+    const stale = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({ status: "stale" }) } as never));
+    expect(stale).toContain('href="/api/admin/reports/stale-close-out"');
+    const all = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({}) } as never));
+    expect(all).not.toContain("stale-close-out");
+  });
+
   it("sends an old queue link on the Dashboard, or the old New check-in tab, to the same list on Campaigns", async () => {
     const target = "/admin/campaigns?status=needs_focus&stage=Proposal&stage=Specified#queue";
     const params = { status: "needs_focus", stage: ["Proposal", "Specified"] };

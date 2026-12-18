@@ -192,7 +192,7 @@ export default async function CampaignsPage({
 
       <Card as="section" id="queue" className="scroll-mt-4 overflow-hidden">
         <h2 className="sr-only">Your opportunity queue</h2>
-        <nav aria-label="Queue status" className="border-b border-line px-5 py-3.5">
+        <nav aria-label="Queue status" className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3.5">
           <div className="inline-flex flex-wrap rounded-md border border-line bg-canvas p-0.5 text-[13px]">
             {tabs.map((tab) => (
               <Link
@@ -205,6 +205,11 @@ export default async function CampaignsPage({
               </Link>
             ))}
           </div>
+          {activeStatus === "stale" ? (
+            <a href="/api/admin/reports/stale-close-out" className="text-[13px] font-medium text-brand hover:underline" title="Every stale opportunity, grouped by IDS owner, to close or update in Salesforce. Internal only.">
+              Download close-out list (Excel)
+            </a>
+          ) : null}
         </nav>
         <div className="border-b border-line bg-canvas/50 px-5 py-3"><SelectionFilters owners={owners} /></div>
         {accounts.length === 0 ? (

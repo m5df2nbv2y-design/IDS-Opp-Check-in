@@ -366,6 +366,7 @@ describe("the public surface stays public and bounded", () => {
     for (const route of [
       "src/app/api/admin/reports/executive-brief/route.ts",
       "src/app/api/admin/reports/pipeline-workbook/route.ts",
+      "src/app/api/admin/reports/stale-close-out/route.ts",
     ]) {
       expect(read(route)).toContain("authorizeExport(");
     }
