@@ -27,6 +27,7 @@ describe("buildPerformance", () => {
     expect(p.wonByMonth[0]).toMatchObject({ label: "January", value: 100 });
     expect(p.wonByMonth[11]).toMatchObject({ label: "December", value: 50 });
     expect(p.monthClosing.map((o) => o.amount)).toEqual([50]);
+    expect(p.wonRows.map((o) => o.amount)).toEqual([50, 100]);
   });
 
   it("uses the standard Close Date for customer type and IPEMA, and the close-won date elsewhere", () => {
@@ -37,6 +38,7 @@ describe("buildPerformance", () => {
     expect(p.ipema).toEqual([{ label: "Parks & Recreation", value: 40, count: 1 }]);
     expect(p.netRevenueThisYear).toBe(25);
     expect(p.netRevenueByMonth![1].value).toBe(25);
+    expect(p.netRevenueRows).toEqual([{ opportunity: b, amount: 25 }]);
   });
 
   it("leaves PlayCore affiliates out of IPEMA, and shows no quote charts when quotes are unreadable", () => {

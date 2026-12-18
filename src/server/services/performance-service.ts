@@ -25,11 +25,18 @@ export async function syncPerformance(today = mountainToday()): Promise<number> 
 }
 
 /** The Performance tab from the stored copy; null syncedAt means no refresh has filled it yet. */
-export async function getPerformance(today = mountainToday()): Promise<Performance & { syncedAt: Date | null }> {
-  const [opportunities, quotes, state] = await Promise.all([
+export async function getPerformance(today = mountainToday()): Promise<Performance & { syncedAt: Date | null; salesforceUrl: (externalId: string) => string | null }> {
+  const [opportunities, quotes, state, linked] = await Promise.all([
     prisma.performanceOpportunity.findMany(),
     prisma.performanceQuote.findMany(),
     prisma.performanceSyncState.findUnique({ where: { id: 1 } }),
+    prisma.opportunity.findFirst({ where: { salesforceUrl: { startsWith: "http" } }, select: { salesforceUrl: true } }),
   ]);
-  return { ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today), syncedAt: state?.syncedAt ?? null };
+  // shortcut: the Salesforce address comes from any catalog opportunity's stored link; store it per row if orgs ever differ.
+  const origin = linked?.salesforceUrl ? new URL(linked.salesforceUrl).origin : null;
+  return {
+    ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today),
+    syncedAt: state?.syncedAt ?? null,
+    salesforceUrl: (externalId) => (origin ? `${origin}/lightning/r/Opportunity/${externalId}/view` : null),
+  };
 }

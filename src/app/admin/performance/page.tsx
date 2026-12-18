@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionButton } from "@/components/admin/action-button";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { COLUMNS, MonthLine, OpportunityTable } from "@/components/admin/performance-charts";
@@ -48,11 +49,11 @@ export default async function PerformancePage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-            <StatTile label={`Closed Won, ${p.year} YTD`} value={formatCompactAmount(p.wonThisYear.amount)} hint={`${p.wonThisYear.count} ${pluralize(p.wonThisYear.count, "deal")}`} tone="success" />
-            <StatTile label={`Net total revenue, ${p.year}`} value={p.netRevenueThisYear === null ? "—" : formatCompactAmount(p.netRevenueThisYear)} hint={p.netRevenueThisYear === null ? "Quotes not readable" : "Syncing quotes' total price"} />
-            <StatTile label={`Closed in ${monthName}`} value={formatCompactAmount(closedThisMonth)} hint={`${p.monthClosing.length} ${pluralize(p.monthClosing.length, "deal")}`} />
-            <StatTile label="In Negotiation" value={formatCompactAmount(negotiation)} hint={`${p.negotiation.length} ${pluralize(p.negotiation.length, "opportunity", "opportunities")}`} />
-            <StatTile label="Open site-built" value={formatCompactAmount(onSite)} hint={`${p.onSite.rows.length} ${pluralize(p.onSite.rows.length, "opportunity", "opportunities")}`} />
+            <Link href="/admin/performance/won" className="rounded-card transition hover:opacity-80"><StatTile label={`Closed Won, ${p.year} YTD`} value={formatCompactAmount(p.wonThisYear.amount)} hint={`${p.wonThisYear.count} ${pluralize(p.wonThisYear.count, "deal")}`} tone="success" /></Link>
+            <Link href="/admin/performance/net-revenue" className="rounded-card transition hover:opacity-80"><StatTile label={`Net total revenue, ${p.year}`} value={p.netRevenueThisYear === null ? "—" : formatCompactAmount(p.netRevenueThisYear)} hint={p.netRevenueThisYear === null ? "Quotes not readable" : "Syncing quotes' total price"} /></Link>
+            <Link href="/admin/performance/month" className="rounded-card transition hover:opacity-80"><StatTile label={`Closed in ${monthName}`} value={formatCompactAmount(closedThisMonth)} hint={`${p.monthClosing.length} ${pluralize(p.monthClosing.length, "deal")}`} /></Link>
+            <Link href="/admin/performance/negotiation" className="rounded-card transition hover:opacity-80"><StatTile label="In Negotiation" value={formatCompactAmount(negotiation)} hint={`${p.negotiation.length} ${pluralize(p.negotiation.length, "opportunity", "opportunities")}`} /></Link>
+            <Link href="/admin/performance/on-site" className="rounded-card transition hover:opacity-80"><StatTile label="Open site-built" value={formatCompactAmount(onSite)} hint={`${p.onSite.rows.length} ${pluralize(p.onSite.rows.length, "opportunity", "opportunities")}`} /></Link>
           </div>
 
           <div className="grid gap-6 xl:grid-cols-2">

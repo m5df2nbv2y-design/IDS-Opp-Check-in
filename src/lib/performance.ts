@@ -39,6 +39,10 @@ export type Performance = {
   year: number;
   /** Closed Won, current FY YTD: won, close-won date this year. */
   wonThisYear: { amount: number; count: number };
+  /** The wins behind Closed Won this year, newest first. */
+  wonRows: PerformanceOpportunity[];
+  /** The wins behind net total revenue, each with its syncing quote's total price; null when Quote is unreadable. */
+  netRevenueRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
   /** Gross products won by month: the same wins by close-won month, all 12 months. */
   wonByMonth: Bar[];
   /** Net total revenue by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
@@ -95,6 +99,10 @@ export function buildPerformance(opportunities: PerformanceOpportunity[], quotes
     const o = byId.get(q.opportunityExternalId);
     return o && won(o) ? [{ quote: q, opportunity: o }] : [];
   });
+  const netRevenueRows = quoteRows
+    ?.filter((r) => yearOf(r.opportunity.wonDate) === year)
+    .map((r) => ({ opportunity: r.opportunity, amount: r.quote.totalPrice ?? 0 }))
+    .sort((a, b) => b.opportunity.wonDate!.getTime() - a.opportunity.wonDate!.getTime()) ?? null;
   const netRevenueByMonth = quoteRows
     ? monthly(quoteRows.filter((r) => yearOf(r.opportunity.wonDate) === year).map((r) => ({ date: r.opportunity.wonDate!, value: r.quote.totalPrice ?? 0 })))
     : null;
@@ -114,6 +122,8 @@ export function buildPerformance(opportunities: PerformanceOpportunity[], quotes
   return {
     year,
     wonThisYear: { amount: wonThisYearRows.reduce((s, o) => s + amount(o), 0), count: wonThisYearRows.length },
+    wonRows: [...wonThisYearRows].sort((a, b) => b.wonDate!.getTime() - a.wonDate!.getTime()),
+    netRevenueRows,
     wonByMonth: monthly(wonThisYearRows.map((o) => ({ date: o.wonDate!, value: amount(o) }))),
     netRevenueByMonth,
     netRevenueThisYear: netRevenueByMonth ? netRevenueByMonth.reduce((s, b) => s + b.value, 0) : null,

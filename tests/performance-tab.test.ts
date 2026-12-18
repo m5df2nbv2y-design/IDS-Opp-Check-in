@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import AdminDashboardPage from "@/app/admin/page";
 import PerformancePage from "@/app/admin/performance/page";
+import PerformanceListPage from "@/app/admin/performance/[list]/page";
 import { prisma } from "@/lib/db";
 import { refreshCatalogFromSalesforce } from "@/server/services/catalog-service";
 import { getPerformance } from "@/server/services/performance-service";
@@ -51,6 +52,26 @@ describe("Performance tab", () => {
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     expect(dashboard).toContain('href="/admin/performance"');
     expect(dashboard).toContain("YTD");
+  });
+
+  it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {
+    await refreshCatalogFromSalesforce("test");
+    const html = renderToStaticMarkup(await PerformancePage());
+    const lists = ["won", "net-revenue", "month", "negotiation", "on-site"];
+    for (const list of lists) expect(html).toContain(`href="/admin/performance/${list}"`);
+    const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
+    for (const list of ["won", "net-revenue", "month", "negotiation"]) expect(dashboard).toContain(`href="/admin/performance/${list}"`);
+
+    const p = await getPerformance();
+    const page = (list: string) => PerformanceListPage({ params: Promise.resolve({ list }) } as never).then(renderToStaticMarkup);
+    const negotiation = await page("negotiation");
+    expect(negotiation).toContain("In Negotiation");
+    expect(negotiation).toContain(`/lightning/r/Opportunity/${p.negotiation[0].externalId}/view`);
+    expect((negotiation.match(/Open ↗/g) ?? []).length).toBe(p.negotiation.length);
+    const net = await page("net-revenue");
+    expect(net).toContain("Quote total price");
+    expect((net.match(/Open ↗/g) ?? []).length).toBe(p.netRevenueRows!.length);
+    await expect(page("nope")).rejects.toThrow();
   });
 
   it("keeps the last copy when the Salesforce read fails", async () => {
