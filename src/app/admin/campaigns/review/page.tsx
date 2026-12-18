@@ -47,12 +47,12 @@ export default async function ReviewPage() {
   if (summary.selectedOpportunities === 0) {
     return (
       <div className="mx-auto max-w-3xl space-y-6">
-        <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3">
+        <ButtonLink href="/admin/campaigns/new" variant="ghost" size="sm" className="-ml-3">
           ← Back to selection
         </ButtonLink>
         <EmptyState
           title="Nothing selected"
-          body="Choose the opportunities you want to contact on the selection queue first."
+          body="Choose the opportunities you want to contact on Campaigns → New check-in first."
         />
       </div>
     );
@@ -62,7 +62,7 @@ export default async function ReviewPage() {
     <ReviewSelectionProvider>
     <div className="space-y-6">
       <div>
-        <ButtonLink href="/admin" variant="ghost" size="sm" className="-ml-3 mb-1">
+        <ButtonLink href="/admin/campaigns/new" variant="ghost" size="sm" className="-ml-3 mb-1">
           ← Back to selection
         </ButtonLink>
         <h1 className="text-[24px] font-semibold tracking-tight text-ink">Review &amp; confirm</h1>

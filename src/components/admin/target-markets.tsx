@@ -17,6 +17,7 @@ const pct1 = (n: number) => `${n >= 0 ? "+" : ""}${(n * 100).toFixed(1)}%`;
 export function TargetMarkets({ targets, partnerKeys }: { targets: TargetMarket[]; partnerKeys: Map<string, string> }) {
   const plays = (Object.keys(PLAY_COLORS) as MarketPlay[]).map((p) => [p, targets.filter((t) => t.play === p).length] as const);
   return (
+    <div id="target-markets" className="scroll-mt-4">
     <Panel
       title="Target markets"
       aside={<span>Strongest third of markets · <Link href="/api/admin/reports/target-markets" className="font-medium text-brand hover:underline">Excel</Link></span>}
@@ -81,5 +82,6 @@ export function TargetMarkets({ targets, partnerKeys }: { targets: TargetMarket[
         Market rank and numbers as on the map&apos;s Market potential view. IDS open is independent open pipeline by Site State. Tiers are internal; the territory brief on each partner&apos;s page is the version to share with a rep.
       </p>
     </Panel>
+    </div>
   );
 }
