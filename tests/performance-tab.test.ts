@@ -63,6 +63,8 @@ describe("Performance tab", () => {
     for (const list of ["won", "net-revenue", "month", "negotiation"]) expect(dashboard).toContain(`href="/admin/performance/${list}"`);
 
     const p = await getPerformance();
+    // Every opportunity in the tab's own tables links to Salesforce too.
+    for (const o of [...p.monthClosing, ...p.negotiation, ...p.onSite.rows]) expect(html).toContain(`/lightning/r/Opportunity/${o.externalId}/view`);
     const page = (list: string) => PerformanceListPage({ params: Promise.resolve({ list }) } as never).then(renderToStaticMarkup);
     const negotiation = await page("negotiation");
     expect(negotiation).toContain("In Negotiation");

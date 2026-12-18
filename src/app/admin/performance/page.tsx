@@ -70,7 +70,7 @@ export default async function PerformancePage() {
               <h2 className="text-[15px] font-semibold text-ink">Monthly closing</h2>
               <span className="text-[12px] text-muted">Closed Won in {monthName} · {formatAmount(closedThisMonth)}</span>
             </div>
-            <OpportunityTable rows={p.monthClosing} columns={[COLUMNS.account, COLUMNS.opportunity, COLUMNS.amount, COLUMNS.wonDate, COLUMNS.projectType, COLUMNS.discount]} empty={`Nothing closed won in ${monthName} yet.`} />
+            <OpportunityTable salesforceUrl={p.salesforceUrl} rows={p.monthClosing} columns={[COLUMNS.account, COLUMNS.opportunity, COLUMNS.amount, COLUMNS.wonDate, COLUMNS.projectType, COLUMNS.discount]} empty={`Nothing closed won in ${monthName} yet.`} />
           </Card>
 
           <div className="grid gap-6 xl:grid-cols-2">
@@ -96,6 +96,7 @@ export default async function PerformancePage() {
               <span className="text-[12px] text-muted">In Negotiation · {formatAmount(negotiation)}</span>
             </div>
             <OpportunityTable
+              salesforceUrl={p.salesforceUrl}
               rows={p.negotiation}
               columns={[COLUMNS.account, COLUMNS.opportunity, COLUMNS.amount, COLUMNS.probability, COLUMNS.closeDate, COLUMNS.created, COLUMNS.age(today), COLUMNS.lastStageChange, COLUMNS.projectType]}
               empty="Nothing in Negotiation."
@@ -128,6 +129,7 @@ export default async function PerformancePage() {
               <span className="text-[12px] text-muted">Open site-built · {formatAmount(onSite)}</span>
             </div>
             <OpportunityTable
+              salesforceUrl={p.salesforceUrl}
               rows={p.onSite.rows}
               columns={[COLUMNS.owner, COLUMNS.account, COLUMNS.opportunity, COLUMNS.stage, COLUMNS.amount, COLUMNS.probability, COLUMNS.age(today), COLUMNS.lastActivity, COLUMNS.closeDate, COLUMNS.state]}
               empty="No open site-built opportunities."
