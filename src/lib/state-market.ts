@@ -5,6 +5,7 @@
  * Pure: the same rows give the same result.
  */
 import { percentile } from "@/lib/partner-scorecard";
+import { parseStates, type TerritoryMap } from "@/lib/territories";
 import { US_STATES } from "@/lib/us-states";
 
 export type StateMarketInput = {
@@ -82,4 +83,64 @@ export function marketGaps(market: StateMarket[], ids: { covered: Set<string>; o
     else if ((ids.openPipeline.get(m.code) ?? 0) < median) gaps.set(m.code, "Thin pipeline");
   }
   return gaps;
+}
+
+export type MarketPlay = "Recruit" | "Grow" | "Add rep" | "Protect";
+export type TargetMarket = {
+  market: StateMarket;
+  play: MarketPlay;
+  reason: string;
+  openPipeline: number;
+  partners: { name: string; tier: string | null; exclusive: boolean }[];
+};
+
+const STRONG_TIERS = new Set(["Strategic", "Preferred"]);
+
+/**
+ * The sales team's play for each strong market (top third), strongest first (Josh, 17 Dec 2026):
+ * Recruit where no active partner covers it, Grow where pipeline is thin, Add rep where one
+ * independent partner carries it or none is Strategic or Preferred, otherwise Protect.
+ */
+export function targetMarkets(
+  market: StateMarket[],
+  ids: { territories: TerritoryMap["states"]; openPipeline: Map<string, number>; tiers: Map<string, string> },
+): TargetMarket[] {
+  const gaps = marketGaps(market, { covered: new Set(Object.keys(ids.territories)), openPipeline: ids.openPipeline });
+  return market
+    .filter((m) => m.rank <= Math.ceil(market.length / 3))
+    .sort((a, b) => a.rank - b.rank)
+    .map((m) => {
+      const t = ids.territories[m.code];
+      const partners = t
+        ? [...t.exclusive.map((name) => ({ name, exclusive: true })), ...t.authorized.map((name) => ({ name, exclusive: false }))].map((p) => ({ ...p, tier: ids.tiers.get(p.name) ?? null }))
+        : [];
+      const independent = partners.filter((p) => p.tier !== "PlayCore Affiliate");
+      const openPipeline = ids.openPipeline.get(m.code) ?? 0;
+      const gap = gaps.get(m.code);
+      const [play, reason]: [MarketPlay, string] =
+        gap === "No partner" ? ["Recruit", "No active partner covers this state"]
+        : gap === "Thin pipeline" ? ["Grow", "Independent open pipeline is below the median state's"]
+        : independent.length <= 1 ? ["Add rep", "One independent partner carries this state"]
+        : !independent.some((p) => p.tier && STRONG_TIERS.has(p.tier)) ? ["Add rep", "No Strategic or Preferred partner covers this state"]
+        : ["Protect", "Strong market with healthy pipeline and coverage"];
+      return { market: m, play, reason, openPipeline, partners };
+    });
+}
+
+/** One partner's states with the market numbers and the partner's own open pipeline in each. */
+export function partnerTerritory(
+  name: string,
+  ids: { territories: TerritoryMap["states"]; market: StateMarket[]; opportunities: { siteState: string | null; amount: number | null; isOpen: boolean }[] },
+): { market: StateMarket; exclusive: boolean; openCount: number; openAmount: number }[] {
+  const open = new Map<string, { count: number; amount: number }>();
+  for (const o of ids.opportunities) {
+    const parsed = parseStates(o.siteState);
+    if (!o.isOpen || parsed.states.length !== 1) continue;
+    const entry = open.get(parsed.states[0]) ?? { count: 0, amount: 0 };
+    open.set(parsed.states[0], { count: entry.count + 1, amount: entry.amount + (o.amount ?? 0) });
+  }
+  return ids.market
+    .filter((m) => ids.territories[m.code]?.exclusive.includes(name) || ids.territories[m.code]?.authorized.includes(name))
+    .sort((a, b) => a.rank - b.rank)
+    .map((m) => ({ market: m, exclusive: ids.territories[m.code].exclusive.includes(name), openCount: open.get(m.code)?.count ?? 0, openAmount: open.get(m.code)?.amount ?? 0 }));
 }

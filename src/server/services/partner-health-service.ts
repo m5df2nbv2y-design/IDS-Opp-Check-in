@@ -2,10 +2,10 @@ import { prisma } from "@/lib/db";
 import { scorePartners, type PartnerOpportunityInput } from "@/lib/partner-scorecard";
 import { compareScorecards, scorePartnersV3, type EmailActivity } from "@/lib/partner-scorecard-v3";
 import { mountainToday } from "@/lib/focus";
-import { rankStates } from "@/lib/state-rankings";
-import { partnerTerritories } from "@/lib/territories";
+import { rankStates, type StateRanking } from "@/lib/state-rankings";
+import { parseStates, partnerTerritories } from "@/lib/territories";
 import { getSalesforceService } from "@/server/integrations/salesforce";
-import { scoreMarket } from "@/lib/state-market";
+import { partnerTerritory, scoreMarket, targetMarkets } from "@/lib/state-market";
 import marketData from "@/data/state-market.json";
 
 /**
@@ -57,7 +57,21 @@ export async function getPartnerHealth() {
   // v3 is the scorecard (adopted 17 Dec); v2 is kept only for the v2-vs-v3 Excel comparison.
   const v3 = scorePartnersV3(inputs, asOf, email);
   const comparison = compareScorecards(scorePartners(inputs, asOf).partners, v3.partners);
-  return { ...v3, comparison, emailActivityAvailable: email !== null, market: scoreMarket(marketData.states), marketSources: marketData.sources, states: rankStates(inputs, asOf), territories: partnerTerritories(accounts), asOf, syncedAt };
+  const market = scoreMarket(marketData.states);
+  const states = rankStates(inputs, asOf);
+  const territories = partnerTerritories(accounts);
+  const targets = targetMarkets(market, { territories: territories.states, openPipeline: openByState(states), tiers: new Map(v3.partners.map((p) => [p.name, p.tier])) });
+  return { ...v3, comparison, emailActivityAvailable: email !== null, market, marketSources: marketData.sources, targets, states, territories, asOf, syncedAt };
+}
+
+/** Independent open pipeline per US state; typed labels such as "TX" and "Texas" rank apart, so the first (better-ranked) one counts, as on the map. */
+function openByState(states: StateRanking[]): Map<string, number> {
+  const open = new Map<string, number>();
+  for (const row of states) {
+    const parsed = parseStates(row.label);
+    if (parsed.states.length === 1 && !parsed.other.length && !open.has(parsed.states[0])) open.set(parsed.states[0], row.openAmount);
+  }
+  return open;
 }
 
 /** One partner's score plus every opportunity behind it, open first, newest first. */
@@ -70,5 +84,8 @@ export async function getPartnerDetail(accountExternalId: string) {
     .filter((row) => row.accountKey === accountExternalId)
     .sort((a, b) => Number(isOpen(b.stageName)) - Number(isOpen(a.stageName)) || (b.createdDate?.getTime() ?? 0) - (a.createdDate?.getTime() ?? 0))
     .map((row) => ({ ...row, isOpen: isOpen(row.stageName) }));
-  return { partner, opportunities, asOf, syncedAt };
+  const territory = partner
+    ? partnerTerritory(partner.name, { territories: partnerTerritories(await prisma.partnerAccount.findMany()).states, market: scoreMarket(marketData.states), opportunities })
+    : [];
+  return { partner, opportunities, territory, marketSources: marketData.sources, asOf, syncedAt };
 }

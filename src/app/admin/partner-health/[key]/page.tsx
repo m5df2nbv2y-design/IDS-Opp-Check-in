@@ -14,7 +14,7 @@ const W = SCORECARD_V3_WEIGHTS;
 
 export default async function PartnerDetailPage({ params }: PageProps<"/admin/partner-health/[key]">) {
   const { key } = await params;
-  const { partner, opportunities, asOf } = await getPartnerDetail(decodeURIComponent(key));
+  const { partner, opportunities, territory, asOf } = await getPartnerDetail(decodeURIComponent(key));
   if (!partner) notFound();
 
   const pct = (n: number | null) => (n === null ? null : `${Math.round(n * 100)}%`);
@@ -89,6 +89,45 @@ export default async function PartnerDetailPage({ params }: PageProps<"/admin/pa
           )}
         </Panel>
       </div>
+
+      <Panel
+        title={`Territory · ${territory.length} ${territory.length === 1 ? "state" : "states"}`}
+        aside={<a href={`/api/admin/reports/territory-brief/${encodeURIComponent(partner.key)}`} className="font-medium text-brand hover:underline">Territory brief (PDF, to share with the rep)</a>}
+      >
+        {territory.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="border-b border-line text-left text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  <th className="py-2 pr-4 font-semibold">State</th>
+                  <th className="py-2 pr-4 text-right font-semibold">Market rank</th>
+                  <th className="py-2 pr-4 text-right font-semibold">Kids 0–14</th>
+                  <th className="py-2 pr-4 text-right font-semibold">Kids to 2030</th>
+                  <th className="py-2 pr-4 text-right font-semibold">Parks $/resident</th>
+                  <th className="py-2 pr-4 text-right font-semibold">New homes /1,000</th>
+                  <th className="py-2 text-right font-semibold">This partner&apos;s open</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {territory.map(({ market: m, exclusive, openCount, openAmount }) => (
+                  <tr key={m.code}>
+                    <td className="py-2.5 pr-4 font-medium text-ink">{m.name}{exclusive ? <span className="font-normal text-muted"> · exclusive</span> : null}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums">#{m.rank}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums">{Math.round(m.kids).toLocaleString("en-US")}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums">{m.kidsGrowth >= 0 ? "+" : ""}{(m.kidsGrowth * 100).toFixed(1)}%</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums">${Math.round(m.parksPerResident)}</td>
+                    <td className="py-2.5 pr-4 text-right tabular-nums">{m.homesPer1000.toFixed(1)}</td>
+                    <td className="py-2.5 text-right tabular-nums">{openCount ? `${formatCompactAmount(openAmount)} · ${openCount}` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-[12px] text-muted">States from signed agreements and Salesforce territory fields. Market rank of 51 is the map&apos;s Market potential. Open pipeline by each project&apos;s Site State. The brief shows the rep these public numbers and their own open projects only.</p>
+          </div>
+        ) : (
+          <p className="text-[13px] text-muted">No territory on file for this partner.</p>
+        )}
+      </Panel>
 
       <Card className="overflow-x-auto">
         <div className="px-5 pt-5 text-[15px] font-semibold text-ink">Opportunities · {opportunities.length}</div>

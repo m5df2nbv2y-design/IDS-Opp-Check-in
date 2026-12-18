@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
+import { TargetMarkets } from "@/components/admin/target-markets";
 import { RiskBadge, TierBadge } from "@/components/admin/partner-health-badges";
 import { Card, EmptyState, Panel, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDate, formatDateTime } from "@/lib/format";
@@ -37,7 +38,7 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
   const sortKey = one("sort") && SORTS[one("sort")!] ? one("sort")! : "score";
   const mapView: MapView = one("map") && one("map")! in MAP_VIEWS ? (one("map") as MapView) : "focus";
 
-  const { partners, independentWinRate24, emailActivityAvailable, market, marketSources, states, territories, asOf, syncedAt } = await getPartnerHealth();
+  const { partners, independentWinRate24, emailActivityAvailable, market, marketSources, targets, states, territories, asOf, syncedAt } = await getPartnerHealth();
   const ofType = type ? partners.filter((p) => p.type === type) : partners;
   const shown = ofType.filter((p) => (!tier || p.tier === tier) && (!risk || p.riskLevel === risk)).sort(SORTS[sortKey].compare);
 
@@ -68,6 +69,8 @@ export default async function PartnerHealthPage({ searchParams }: PageProps<"/ad
       ) : (
         <>
           <PartnerMaps territories={territories} states={states} market={market} marketSources={marketSources} view={mapView} viewHref={(v) => href({ map: v === "focus" ? undefined : v })} />
+
+          <TargetMarkets targets={targets} partnerKeys={new Map(partners.map((p) => [p.name, p.key]))} />
 
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {TIERS.map((t) => (
