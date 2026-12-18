@@ -367,7 +367,7 @@ export async function setAgencyPrincipalAction(accountId: string, principal: Pri
   revalidatePath("/admin/outbox");
   revalidatePath("/admin/campaigns/review");
   revalidatePath("/admin");
-  if (refused) return { error: `Saved, but the Salesforce refresh didn't finish, so New check-in still shows the old recipients. Click Refresh from Salesforce to apply it.` };
+  if (refused) return { error: `Saved, but the Salesforce refresh didn't finish, so Campaigns still shows the old recipients. Click Refresh from Salesforce to apply it.` };
 }
 
 /** Names the draft campaign (Josh, 2026-12-08). Refused once it has been sent. */

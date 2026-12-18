@@ -38,7 +38,7 @@ export function SelectionFilters({ owners }: { owners: Owner[] }) {
   const params = useSearchParams();
   const [pending, startTransition] = useTransition();
 
-  const go = (query: string) => startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname));
+  const go = (query: string) => startTransition(() => router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false }));
   // Submits the whole form, so anything already typed applies along with it.
   const applyNow = (event: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => event.currentTarget.form?.requestSubmit();
   const chosenStages = params.getAll("stage");

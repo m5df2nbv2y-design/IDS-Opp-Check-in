@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import AdminDashboardPage from "@/app/admin/page";
-import NewCheckInPage from "@/app/admin/campaigns/new/page";
+import CampaignsPage from "@/app/admin/campaigns/page";
+import NewCheckInRedirect from "@/app/admin/campaigns/new/page";
 import { launchCampaignAndCollectTokens, resetDatabase } from "./fixtures";
 
 /**
  * The Dashboard is an overview with Recent campaigns; the opportunity queue moved to
- * Campaigns → New check-in (Josh, 17 Dec 2026).
+ * Campaigns, below the sent campaigns (Josh, 17 Dec 2026).
  */
 
 const session = vi.hoisted(() => ({ current: null as unknown }));
@@ -38,17 +39,22 @@ describe("dashboard layout", () => {
     expect(html).not.toContain("Your opportunity queue");
   });
 
-  it("keeps the opportunity queue on Campaigns → New check-in, with the tabs", async () => {
-    const html = renderToStaticMarkup(await NewCheckInPage({ searchParams: Promise.resolve({}) } as never));
-    expect(html).toContain("Your opportunity queue");
-    expect(html).toContain('href="/admin/campaigns/new"');
-    expect(html).toContain('href="/admin/campaigns"');
+  it("puts sent campaigns with their progress above the opportunity queue on Campaigns", async () => {
+    await launchCampaignAndCollectTokens("Spring Check-In");
+    const html = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({}) } as never));
+    const sent = html.indexOf("Spring Check-In");
+    expect(sent).toBeGreaterThan(-1);
+    expect(sent).toBeLessThan(html.indexOf("Your opportunity queue"));
+    expect(html).toContain("completed");
     expect(html).toContain("Refresh from Salesforce");
+    expect(html).toContain("Search account");
   });
 
-  it("sends an old queue link on the Dashboard to the same list on New check-in", async () => {
-    await expect(AdminDashboardPage({ searchParams: Promise.resolve({ status: "needs_focus", stage: ["Proposal", "Specified"] }) } as never))
-      .rejects.toMatchObject({ digest: expect.stringContaining("/admin/campaigns/new?status=needs_focus&stage=Proposal&stage=Specified") });
+  it("sends an old queue link on the Dashboard, or the old New check-in tab, to the same list on Campaigns", async () => {
+    const target = "/admin/campaigns?status=needs_focus&stage=Proposal&stage=Specified#queue";
+    const params = { status: "needs_focus", stage: ["Proposal", "Specified"] };
+    await expect(AdminDashboardPage({ searchParams: Promise.resolve(params) } as never)).rejects.toMatchObject({ digest: expect.stringContaining(target) });
+    await expect(NewCheckInRedirect({ searchParams: Promise.resolve(params) } as never)).rejects.toMatchObject({ digest: expect.stringContaining(target) });
   });
 
   it("says no campaigns have been sent before anything is sent", async () => {

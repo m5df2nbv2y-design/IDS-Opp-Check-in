@@ -20,13 +20,13 @@ import { listSkippedForReview } from "@/server/services/skip-review-service";
 
 export const dynamic = "force-dynamic";
 
-/** Query keys of the opportunity queue, which lived here until it moved to Campaigns → New check-in (17 Dec 2026). */
+/** Query keys of the opportunity queue, which lived here until it moved to Campaigns (17 Dec 2026). */
 const QUEUE_PARAMS = ["q", "owner", "status", "stage", "mfrom", "mto", "munknown", "sort"];
 
 /**
  * The overview (Josh, 17 Dec 2026): the headline numbers from every tab in one
  * place, each linking to its tab for the detail. Selecting opportunities and
- * starting check-ins is on Campaigns → New check-in.
+ * starting check-ins is on Campaigns.
  */
 export default async function DashboardPage({ searchParams }: PageProps<"/admin">) {
   const params = await searchParams;
@@ -34,7 +34,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
   if (QUEUE_PARAMS.some((key) => key in params)) {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) for (const entry of [value ?? []].flat()) query.append(key, entry);
-    redirect(`/admin/campaigns/new?${query}`);
+    redirect(`/admin/campaigns?${query}#queue`);
   }
   const mapView: MapView = typeof params.map === "string" && params.map in MAP_VIEWS ? (params.map as MapView) : "focus";
 
@@ -58,7 +58,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
   const highRisk = health.partners.filter((p) => p.riskLevel === "Critical" || p.riskLevel === "High").length;
   const plays = (Object.keys(PLAY_COLORS) as MarketPlay[]).map((play) => ({ play, states: health.targets.filter((t) => t.play === play).map((t) => t.market.code) }));
-  const queue = (status: string) => `/admin/campaigns/new?status=${status}`;
+  const queue = (status: string) => `/admin/campaigns?status=${status}#queue`;
 
   return (
     <div className="space-y-8">
@@ -69,9 +69,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
 
       <AttentionBanners problems={problems} skipped={skipped} />
 
-      <Section title="Pipeline" href="/admin/campaigns/new" link="New check-in">
+      <Section title="Pipeline" href="/admin/campaigns#queue" link="Campaigns">
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Link href="/admin/campaigns/new" className="rounded-card"><StatTile
+          <Link href="/admin/campaigns#queue" className="rounded-card"><StatTile
             label="Open pipeline"
             value={formatCompactAmount(sumOf(rows))}
             hint={`${rows.length} ${pluralize(rows.length, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
