@@ -10,7 +10,7 @@ const chunk = <T,>(rows: T[]) => Array.from({ length: Math.ceil(rows.length / 10
  * "Refresh from Salesforce"; a full replace in one transaction never leaves it half-written.
  */
 export async function syncPerformance(today = mountainToday()): Promise<number> {
-  const { opportunities, quotes } = await getSalesforceService().getPerformanceData(performanceSince(today));
+  const { opportunities, quotes, shippingAvailable } = await getSalesforceService().getPerformanceData(performanceSince(today));
   const syncedAt = new Date();
   const rows = [...new Map(opportunities.map((o) => [o.externalId, { ...o, syncedAt }])).values()];
   const quoteRows = [...new Map((quotes ?? []).map((q) => [q.externalId, { ...q, syncedAt }])).values()];
@@ -19,7 +19,7 @@ export async function syncPerformance(today = mountainToday()): Promise<number> 
     ...chunk(rows).map((data) => prisma.performanceOpportunity.createMany({ data })),
     prisma.performanceQuote.deleteMany(),
     ...chunk(quoteRows).map((data) => prisma.performanceQuote.createMany({ data })),
-    prisma.performanceSyncState.upsert({ where: { id: 1 }, create: { quotesAvailable: quotes !== null, syncedAt }, update: { quotesAvailable: quotes !== null, syncedAt } }),
+    prisma.performanceSyncState.upsert({ where: { id: 1 }, create: { quotesAvailable: quotes !== null, shippingAvailable, syncedAt }, update: { quotesAvailable: quotes !== null, shippingAvailable, syncedAt } }),
   ]);
   return rows.length;
 }
@@ -35,7 +35,7 @@ export async function getPerformance(today = mountainToday()): Promise<Performan
   // shortcut: the Salesforce address comes from any catalog opportunity's stored link; store it per row if orgs ever differ.
   const origin = linked?.salesforceUrl ? new URL(linked.salesforceUrl).origin : null;
   return {
-    ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today),
+    ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today, { shippingAvailable: state?.shippingAvailable ?? false }),
     syncedAt: state?.syncedAt ?? null,
     salesforceUrl: (externalId) => (origin ? `${origin}/lightning/r/Opportunity/${externalId}/view` : null),
   };

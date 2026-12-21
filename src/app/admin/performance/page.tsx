@@ -48,9 +48,10 @@ export default async function PerformancePage() {
         <EmptyState title="No performance data yet" body="Click Refresh from Salesforce to load it. It updates with every refresh after that." />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
             <Link href="/admin/performance/won" className="rounded-card transition hover:opacity-80"><StatTile label={`Closed Won, ${p.year} YTD`} value={formatCompactAmount(p.wonThisYear.amount)} hint={`${p.wonThisYear.count} ${pluralize(p.wonThisYear.count, "deal")}`} tone="success" /></Link>
             <Link href="/admin/performance/net-revenue" className="rounded-card transition hover:opacity-80"><StatTile label={`Net total revenue, ${p.year}`} value={p.netRevenueThisYear === null ? "—" : formatCompactAmount(p.netRevenueThisYear)} hint={p.netRevenueThisYear === null ? "Quotes not readable" : "Syncing quotes' total price"} /></Link>
+            <Link href="/admin/performance/net-sales" className="rounded-card transition hover:opacity-80"><StatTile label={`Net sales, ${p.year}`} value={p.netSalesThisYear === null ? "—" : formatCompactAmount(p.netSalesThisYear)} hint={p.netSalesThisYear === null ? "Shipping not readable yet" : "Product after discount + shipping"} /></Link>
             <Link href="/admin/performance/month" className="rounded-card transition hover:opacity-80"><StatTile label={`Closed in ${monthName}`} value={formatCompactAmount(closedThisMonth)} hint={`${p.monthClosing.length} ${pluralize(p.monthClosing.length, "deal")}`} /></Link>
             <Link href="/admin/performance/negotiation" className="rounded-card transition hover:opacity-80"><StatTile label="In Negotiation" value={formatCompactAmount(negotiation)} hint={`${p.negotiation.length} ${pluralize(p.negotiation.length, "opportunity", "opportunities")}`} /></Link>
             <Link href="/admin/performance/on-site" className="rounded-card transition hover:opacity-80"><StatTile label="Open site-built" value={formatCompactAmount(onSite)} hint={`${p.onSite.rows.length} ${pluralize(p.onSite.rows.length, "opportunity", "opportunities")}`} /></Link>

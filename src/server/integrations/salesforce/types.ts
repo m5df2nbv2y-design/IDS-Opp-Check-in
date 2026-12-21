@@ -134,6 +134,7 @@ export type SalesforcePerformanceQuote = {
   opportunityExternalId: string;
   totalPrice: number | null;
   netProductPrice: number | null;
+  shippingHandling: number | null;
 };
 
 export type SalesforcePartnerOpportunity = {
@@ -224,7 +225,7 @@ export interface SalesforceService {
    * close-won date on or after `since`, all account types, plus the syncing quotes of those wins.
    * `quotes` is null when the integration user cannot read Quote.
    */
-  getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null }>;
+  getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null; shippingAvailable: boolean }>;
 
   /** Every Distributor and Sales Rep Agency account with its territory fields (read-only). */
   getPartnerAccounts(): Promise<SalesforcePartnerAccount[]>;

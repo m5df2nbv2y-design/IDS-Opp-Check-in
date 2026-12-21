@@ -298,7 +298,7 @@ export class LiveSalesforceService implements SalesforceService {
     }));
   }
 
-  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null }> {
+  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] | null; shippingAvailable: boolean }> {
     // Custom fields are asked for only when visible: one hidden field would reject the whole query.
     const [opp, account, quote] = await Promise.all([this.visibleFields("Opportunity"), this.visibleFields("Account"), this.visibleFields("Quote")]);
     // Picklists come back as their display labels ("Parks and Recreation", not "Public Park"), as the dashboard shows them.
@@ -341,15 +341,18 @@ export class LiveSalesforceService implements SalesforceService {
     }));
     if (!quote.has("Id")) {
       console.warn("[salesforce] Quote not readable; the net revenue and IPEMA charts stay empty");
-      return { opportunities, quotes: null };
+      return { opportunities, quotes: null, shippingAvailable: false };
     }
     const quoteRows = await this.query<PerformanceQuoteRow>(
-      `SELECT Id, OpportunityId${optional(["Total_Price__c", "prod_net_disc__c"], quote)}
+      `SELECT Id, OpportunityId${optional(["Total_Price__c", "prod_net_disc__c", "ShippingHandling"], quote)}
        FROM Quote WHERE IsSyncing = true AND Opportunity.IsWon = true AND ${wonSince("Opportunity.")}`,
     );
     return {
       opportunities,
-      quotes: quoteRows.map((row) => ({ externalId: row.Id, opportunityExternalId: row.OpportunityId, totalPrice: row.Total_Price__c ?? null, netProductPrice: row.prod_net_disc__c ?? null })),
+      quotes: quoteRows.map((row) => ({
+        externalId: row.Id, opportunityExternalId: row.OpportunityId, totalPrice: row.Total_Price__c ?? null, netProductPrice: row.prod_net_disc__c ?? null, shippingHandling: row.ShippingHandling ?? null,
+      })),
+      shippingAvailable: quote.has("ShippingHandling"),
     };
   }
 
@@ -806,7 +809,7 @@ type PerformanceOpportunityRow = {
   Discount_Rate__c?: number | null;
 };
 
-type PerformanceQuoteRow = { Id: string; OpportunityId: string; Total_Price__c?: number | null; prod_net_disc__c?: number | null };
+type PerformanceQuoteRow = { Id: string; OpportunityId: string; Total_Price__c?: number | null; prod_net_disc__c?: number | null; ShippingHandling?: number | null };
 
 type PartnerOpportunityRow = {
   Id: string;

@@ -76,6 +76,22 @@ describe("buildPerformance", () => {
     expect(p.onSite.rows).toHaveLength(1);
   });
 
+  it("counts net sales as product after discount plus shipping on this year's wins, and only when shipping is readable", () => {
+    const a = opp({ wonDate: d("2026-03-01"), closeDate: d("2026-03-01"), amount: 100 });
+    const old = opp({ wonDate: d("2025-12-01"), closeDate: d("2025-12-01"), amount: 100 });
+    const quotes = [
+      { opportunityExternalId: a.externalId, totalPrice: 95, netProductPrice: 80, shippingHandling: 12 },
+      { opportunityExternalId: old.externalId, totalPrice: 95, netProductPrice: 80, shippingHandling: 12 },
+    ];
+    const p = buildPerformance([a, old], quotes, today);
+    expect(p.netSalesThisYear).toBe(92);
+    expect(p.netSalesRows).toEqual([{ opportunity: a, amount: 92 }]);
+    const noShipping = buildPerformance([a], quotes, today, { shippingAvailable: false });
+    expect(noShipping.netSalesThisYear).toBeNull();
+    expect(noShipping.netSalesRows).toBeNull();
+    expect(buildPerformance([a], null, today).netSalesThisYear).toBeNull();
+  });
+
   it("syncs wins from 1 January two years back", () => {
     expect(performanceSince(today).toISOString().slice(0, 10)).toBe("2024-01-01");
   });

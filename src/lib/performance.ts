@@ -31,7 +31,7 @@ export type PerformanceOpportunity = {
   discountRate: number | null;
 };
 
-export type PerformanceQuote = { opportunityExternalId: string; totalPrice: number | null; netProductPrice: number | null };
+export type PerformanceQuote = { opportunityExternalId: string; totalPrice: number | null; netProductPrice: number | null; shippingHandling?: number | null };
 
 export type Bar = { label: string; value: number; count: number };
 
@@ -48,6 +48,9 @@ export type Performance = {
   /** Net total revenue by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
   netRevenueByMonth: Bar[] | null;
   netRevenueThisYear: number | null;
+  /** Net sales: each of this year's wins' syncing quote, product after discount (prod net disc) plus Shipping and Logistics; null when either is unreadable. */
+  netSalesRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
+  netSalesThisYear: number | null;
   /** Monthly closing: stage Closed Won with a close-won date this month. */
   monthClosing: PerformanceOpportunity[];
   /** Won by state: wins with a close-won date this year or the two before, by Site State, split by year. */
@@ -81,7 +84,12 @@ function bars(rows: { key: string; value: number }[], order: "desc" | "none" = "
   return order === "desc" ? list.sort((a, b) => b.value - a.value) : list;
 }
 
-export function buildPerformance(opportunities: PerformanceOpportunity[], quotes: PerformanceQuote[] | null, today: Date): Performance {
+export function buildPerformance(
+  opportunities: PerformanceOpportunity[],
+  quotes: PerformanceQuote[] | null,
+  today: Date,
+  { shippingAvailable = true }: { shippingAvailable?: boolean } = {},
+): Performance {
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth();
   const byId = new Map(opportunities.map((o) => [o.externalId, o]));
@@ -103,6 +111,12 @@ export function buildPerformance(opportunities: PerformanceOpportunity[], quotes
     ?.filter((r) => yearOf(r.opportunity.wonDate) === year)
     .map((r) => ({ opportunity: r.opportunity, amount: r.quote.totalPrice ?? 0 }))
     .sort((a, b) => b.opportunity.wonDate!.getTime() - a.opportunity.wonDate!.getTime()) ?? null;
+  const netSalesRows = shippingAvailable
+    ? quoteRows
+        ?.filter((r) => yearOf(r.opportunity.wonDate) === year)
+        .map((r) => ({ opportunity: r.opportunity, amount: (r.quote.netProductPrice ?? 0) + (r.quote.shippingHandling ?? 0) }))
+        .sort((a, b) => b.opportunity.wonDate!.getTime() - a.opportunity.wonDate!.getTime()) ?? null
+    : null;
   const netRevenueByMonth = quoteRows
     ? monthly(quoteRows.filter((r) => yearOf(r.opportunity.wonDate) === year).map((r) => ({ date: r.opportunity.wonDate!, value: r.quote.totalPrice ?? 0 })))
     : null;
@@ -127,6 +141,8 @@ export function buildPerformance(opportunities: PerformanceOpportunity[], quotes
     wonByMonth: monthly(wonThisYearRows.map((o) => ({ date: o.wonDate!, value: amount(o) }))),
     netRevenueByMonth,
     netRevenueThisYear: netRevenueByMonth ? netRevenueByMonth.reduce((s, b) => s + b.value, 0) : null,
+    netSalesRows,
+    netSalesThisYear: netSalesRows ? netSalesRows.reduce((s, r) => s + r.amount, 0) : null,
     monthClosing: opportunities
       .filter((o) => o.stageName === "Closed Won" && (o.probability === null || o.probability > 0) && yearOf(o.wonDate) === year && o.wonDate!.getUTCMonth() === month)
       .sort((a, b) => a.accountName.localeCompare(b.accountName)),

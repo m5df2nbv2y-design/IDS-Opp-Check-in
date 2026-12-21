@@ -22,6 +22,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const lists: Record<string, List> = {
     won: { title: `Closed Won, ${p.year} YTD`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.wonRows) },
     "net-revenue": { title: `Net total revenue, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
+    "net-sales": { title: `Net sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
     month: { title: `Closed in ${month}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.monthClosing) },
     negotiation: { title: "In Negotiation", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.negotiation) },
     "on-site": { title: "Open site-built", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.onSite.rows) },
@@ -42,7 +43,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
         ) : null}
       </div>
       {!view.rows ? (
-        <EmptyState title="Quotes not readable" body="The app can't read Salesforce quotes yet, so this list is empty." />
+        <EmptyState title="Not readable yet" body="The app can't read the Salesforce quote fields this list needs yet, so it is empty." />
       ) : view.rows.length === 0 ? (
         <EmptyState title="Nothing here yet" body="No opportunities match this tile right now." />
       ) : (

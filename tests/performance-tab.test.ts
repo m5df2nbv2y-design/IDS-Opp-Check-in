@@ -57,7 +57,7 @@ describe("Performance tab", () => {
   it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {
     await refreshCatalogFromSalesforce("test");
     const html = renderToStaticMarkup(await PerformancePage());
-    const lists = ["won", "net-revenue", "month", "negotiation", "on-site"];
+    const lists = ["won", "net-revenue", "net-sales", "month", "negotiation", "on-site"];
     for (const list of lists) expect(html).toContain(`href="/admin/performance/${list}"`);
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     for (const list of ["won", "net-revenue", "month", "negotiation"]) expect(dashboard).toContain(`href="/admin/performance/${list}"`);
@@ -73,6 +73,10 @@ describe("Performance tab", () => {
     const net = await page("net-revenue");
     expect(net).toContain("Quote total price");
     expect((net.match(/Open ↗/g) ?? []).length).toBe(p.netRevenueRows!.length);
+    const sales = await page("net-sales");
+    expect(sales).toContain("Product after discount + shipping");
+    expect((sales.match(/Open ↗/g) ?? []).length).toBe(p.netSalesRows!.length);
+    expect(p.netSalesThisYear).toBeGreaterThan(0);
     await expect(page("nope")).rejects.toThrow();
   });
 

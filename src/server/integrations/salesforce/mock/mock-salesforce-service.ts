@@ -194,7 +194,7 @@ export class MockSalesforceService implements SalesforceService {
   }
 
   /** Open mock opportunities plus the partners' made-up wins, with deterministic report fields and one syncing quote per win. */
-  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[] }> {
+  async getPerformanceData(since: Date): Promise<{ opportunities: SalesforcePerformanceOpportunity[]; quotes: SalesforcePerformanceQuote[]; shippingAvailable: boolean }> {
     const CUSTOMER = ["Parks and Recreation", "Schools", "Housing and Developers", "Daycare & Early Childhood"];
     const IPEMA = ["Parks & Recreation", "Schools", "Housing & Developers", "Daycare & Early Childhood"];
     const pick = <T,>(list: T[], key: string) => list[[...key].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % list.length];
@@ -216,8 +216,8 @@ export class MockSalesforceService implements SalesforceService {
       externalId: p.externalId, name: p.name, accountName: p.accountName, accountType: p.accountType, affiliated: p.affiliated, ownerName: null, stageName: "Closed Won", isClosed: true, isWon: true,
       amount: p.amount, probability: 100, closeDate: p.wonDate, wonDate: p.wonDate, createdDate: p.createdDate, lastStageChangeDate: p.wonDate, lastActivityDate: p.lastActivityDate, lastModifiedDate: p.wonDate, siteState: p.siteState, ...extra(p.externalId),
     }));
-    const quotes = wins.map((w): SalesforcePerformanceQuote => ({ externalId: `${w.externalId}-q`, opportunityExternalId: w.externalId, totalPrice: w.amount === null ? null : Math.round(w.amount * 0.94), netProductPrice: w.amount === null ? null : Math.round(w.amount * 0.55) }));
-    return { opportunities: [...openRows, ...wins], quotes };
+    const quotes = wins.map((w): SalesforcePerformanceQuote => ({ externalId: `${w.externalId}-q`, opportunityExternalId: w.externalId, totalPrice: w.amount === null ? null : Math.round(w.amount * 0.94), netProductPrice: w.amount === null ? null : Math.round(w.amount * 0.55), shippingHandling: w.amount === null ? null : Math.round(w.amount * 0.06) }));
+    return { opportunities: [...openRows, ...wins], quotes, shippingAvailable: true };
   }
 
   /** Made-up email activity: every other open partner opportunity has partner emails and a few replies. */

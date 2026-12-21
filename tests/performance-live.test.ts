@@ -27,7 +27,7 @@ function fakeSalesforce(quoteFields: string[]) {
     if (u.endsWith("/sobjects/Account/describe")) return new Response(JSON.stringify({ fields: [{ name: "Playcore_Affiliate__c" }] }));
     if (u.endsWith("/sobjects/Quote/describe")) return quoteFields.length ? new Response(JSON.stringify({ fields: quoteFields.map((name) => ({ name })) })) : new Response("{}", { status: 404 });
     const soql = decodeURIComponent(u);
-    if (soql.includes("FROM Quote")) return new Response(JSON.stringify({ records: [{ Id: "0Q0-1", OpportunityId: "006-won", Total_Price__c: 940, prod_net_disc__c: 550 }], done: true }));
+    if (soql.includes("FROM Quote")) return new Response(JSON.stringify({ records: [{ Id: "0Q0-1", OpportunityId: "006-won", Total_Price__c: 940, prod_net_disc__c: 550, ShippingHandling: 60 }], done: true }));
     return new Response(JSON.stringify({ records: [opportunity], done: true }));
   });
 }
@@ -36,9 +36,10 @@ const queries = (f: ReturnType<typeof fakeSalesforce>) => f.mock.calls.map(([u])
 describe("live performance read", () => {
   it("asks for open work and wins since the date, with picklist labels, and maps the rows", async () => {
     vi.stubEnv("VERCEL_ENV", "production");
-    const f = fakeSalesforce(["Id", "Total_Price__c", "prod_net_disc__c"]);
+    const f = fakeSalesforce(["Id", "Total_Price__c", "prod_net_disc__c", "ShippingHandling"]);
     vi.stubGlobal("fetch", f);
-    const { opportunities, quotes } = await new LiveSalesforceService().getPerformanceData(new Date("2024-01-01T00:00:00Z"));
+    const { opportunities, quotes, shippingAvailable } = await new LiveSalesforceService().getPerformanceData(new Date("2024-01-01T00:00:00Z"));
+    expect(shippingAvailable).toBe(true);
     const [opps, quote] = queries(f);
     expect(opps).toContain("WHERE IsClosed = false OR (IsWon = true AND (CloseDate >= 2024-01-01 OR close_date__c >= 2024-01-01))");
     expect(opps).toContain("toLabel(customer_type__c)");
@@ -46,7 +47,16 @@ describe("live performance read", () => {
     expect(opps).toContain("shopbuilt_or_sitebuilt__c");
     expect(quote).toContain("IsSyncing = true AND Opportunity.IsWon = true AND (Opportunity.CloseDate >= 2024-01-01 OR Opportunity.close_date__c >= 2024-01-01)");
     expect(opportunities[0]).toMatchObject({ wonDate: new Date("2026-03-01T00:00:00Z"), createdDate: new Date("2026-01-04T00:00:00Z"), siteState: "CO", buildType: "sitebuilt", accountType: "Sales Rep Agency" });
-    expect(quotes).toEqual([{ externalId: "0Q0-1", opportunityExternalId: "006-won", totalPrice: 940, netProductPrice: 550 }]);
+    expect(quotes).toEqual([{ externalId: "0Q0-1", opportunityExternalId: "006-won", totalPrice: 940, netProductPrice: 550, shippingHandling: 60 }]);
+  });
+
+  it("leaves shipping out of the query, and says so, when the field is hidden", async () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    const f = fakeSalesforce(["Id", "Total_Price__c", "prod_net_disc__c"]);
+    vi.stubGlobal("fetch", f);
+    const { shippingAvailable } = await new LiveSalesforceService().getPerformanceData(new Date("2024-01-01T00:00:00Z"));
+    expect(shippingAvailable).toBe(false);
+    expect(queries(f)[1]).not.toContain("ShippingHandling");
   });
 
   it("skips the quote read when Quote is not readable", async () => {
