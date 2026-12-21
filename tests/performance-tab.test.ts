@@ -49,6 +49,10 @@ describe("Performance tab", () => {
       expect(html).toContain(part);
     }
     expect(html).toContain("Refresh from Salesforce");
+    // Each money tile says what it counts (Josh, 21 Dec 2026).
+    for (const note of ["products at list price, before discount", "After discount, plus shipping, mobilization, surcharge and tax", "After discount, plus shipping only", "sold with no discount"]) {
+      expect(html).toContain(note);
+    }
 
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     expect(dashboard).toContain('href="/admin/performance"');
