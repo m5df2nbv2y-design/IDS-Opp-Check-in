@@ -12,6 +12,8 @@ type Row = { opportunity: PerformanceOpportunity; amount: number };
 type List = { title: string; dateLabel: string; date: (o: PerformanceOpportunity) => Date | null; amountLabel?: string; rows: Row[] | null };
 
 const byAmount = (rows: PerformanceOpportunity[]): Row[] => rows.map((o) => ({ opportunity: o, amount: o.amount ?? 0 }));
+/** A direct sale: no discount on the opportunity (Discount Rate blank or 0) (Josh, 21 Dec 2026). */
+const isDirect = (o: PerformanceOpportunity) => !o.discountRate;
 
 /** The opportunities behind each Performance tile, each linked to its Salesforce record (Josh, 17 Dec 2026). */
 export default async function PerformanceListPage({ params }: PageProps<"/admin/performance/[list]">) {
@@ -22,6 +24,8 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const lists: Record<string, List> = {
     won: { title: `Closed Won, ${p.year} YTD`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.wonRows) },
     "net-revenue": { title: `Net total revenue, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
+    "net-sales": { title: `Net sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
+    direct: { title: `Direct sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.directRows) },
     month: { title: `Closed in ${month}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.monthClosing) },
     negotiation: { title: "In Negotiation", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.negotiation) },
     "on-site": { title: "Open site-built", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.onSite.rows) },
@@ -29,6 +33,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const view = lists[list];
   if (!view) notFound();
   const total = view.rows?.reduce((s, r) => s + r.amount, 0) ?? 0;
+  const direct = view.rows?.filter((r) => isDirect(r.opportunity)) ?? [];
 
   return (
     <div className="space-y-6">
@@ -38,11 +43,13 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
         {view.rows ? (
           <p className="mt-1 text-[13px] text-muted">
             {formatAmount(total)} · {view.rows.length} {pluralize(view.rows.length, "opportunity", "opportunities")}
+            <br />
+            Direct sales (no discount): {formatAmount(direct.reduce((s, r) => s + r.amount, 0))} · {direct.length} {pluralize(direct.length, "opportunity", "opportunities")}
           </p>
         ) : null}
       </div>
       {!view.rows ? (
-        <EmptyState title="Quotes not readable" body="The app can't read Salesforce quotes yet, so this list is empty." />
+        <EmptyState title="Not readable yet" body="The app can't read the Salesforce quote fields this list needs yet, so it is empty." />
       ) : view.rows.length === 0 ? (
         <EmptyState title="Nothing here yet" body="No opportunities match this tile right now." />
       ) : (
@@ -55,6 +62,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
                 <th className="py-2.5 pr-4 font-semibold">Owner</th>
                 <th className="py-2.5 pr-4 font-semibold">Stage</th>
                 <th className="py-2.5 pr-4 text-right font-semibold">{view.amountLabel ?? "Amount"}</th>
+                <th className="py-2.5 pr-4 font-semibold">Discount</th>
                 <th className="py-2.5 pr-4 font-semibold">{view.dateLabel}</th>
                 <th className="py-2.5 pr-5 font-semibold">Salesforce</th>
               </tr>
@@ -69,6 +77,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
                     <td className="py-2.5 pr-4">{o.ownerName ?? "—"}</td>
                     <td className="py-2.5 pr-4">{o.stageName}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">{formatAmount(amount)}</td>
+                    <td className="py-2.5 pr-4">{isDirect(o) ? <span className="font-semibold text-ink">Direct</span> : `${o.discountRate}%`}</td>
                     <td className="py-2.5 pr-4">{formatDay(view.date(o))}</td>
                     <td className="py-2.5 pr-5">
                       {url ? (

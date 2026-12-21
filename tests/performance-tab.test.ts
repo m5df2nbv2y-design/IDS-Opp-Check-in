@@ -4,6 +4,7 @@ import AdminDashboardPage from "@/app/admin/page";
 import PerformancePage from "@/app/admin/performance/page";
 import PerformanceListPage from "@/app/admin/performance/[list]/page";
 import { prisma } from "@/lib/db";
+import { formatAmount } from "@/lib/format";
 import { refreshCatalogFromSalesforce } from "@/server/services/catalog-service";
 import { getPerformance } from "@/server/services/performance-service";
 import { resetDatabase } from "./fixtures";
@@ -57,7 +58,7 @@ describe("Performance tab", () => {
   it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {
     await refreshCatalogFromSalesforce("test");
     const html = renderToStaticMarkup(await PerformancePage());
-    const lists = ["won", "net-revenue", "month", "negotiation", "on-site"];
+    const lists = ["won", "net-revenue", "net-sales", "direct", "month", "negotiation", "on-site"];
     for (const list of lists) expect(html).toContain(`href="/admin/performance/${list}"`);
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     for (const list of ["won", "net-revenue", "month", "negotiation"]) expect(dashboard).toContain(`href="/admin/performance/${list}"`);
@@ -73,6 +74,18 @@ describe("Performance tab", () => {
     const net = await page("net-revenue");
     expect(net).toContain("Quote total price");
     expect((net.match(/Open ↗/g) ?? []).length).toBe(p.netRevenueRows!.length);
+    const sales = await page("net-sales");
+    expect(sales).toContain("Product after discount + shipping");
+    expect((sales.match(/Open ↗/g) ?? []).length).toBe(p.netSalesRows!.length);
+    expect(p.netSalesThisYear).toBeGreaterThan(0);
+    // Direct sales: no discount on the opportunity (Josh, 21 Dec 2026).
+    const won = await page("won");
+    const direct = p.wonRows.filter((o) => !o.discountRate);
+    expect(direct.length).toBeGreaterThan(0);
+    expect(won).toContain(`Direct sales (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
+    expect((won.match(/>Direct</g) ?? []).length).toBe(direct.length);
+    const directList = await page("direct");
+    expect((directList.match(/>Direct</g) ?? []).length).toBe(p.directRows.length);
     await expect(page("nope")).rejects.toThrow();
   });
 

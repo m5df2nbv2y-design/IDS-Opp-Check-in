@@ -28,6 +28,8 @@ describe("buildPerformance", () => {
     expect(p.wonByMonth[11]).toMatchObject({ label: "December", value: 50 });
     expect(p.monthClosing.map((o) => o.amount)).toEqual([50]);
     expect(p.wonRows.map((o) => o.amount)).toEqual([50, 100]);
+    // Direct sales: this year's wins with no discount (blank or 0).
+    expect(buildPerformance([...rows, opp({ wonDate: d("2026-05-01"), amount: 7, discountRate: 25 })], null, today).directRows.map((o) => o.amount)).toEqual([50, 100]);
   });
 
   it("uses the standard Close Date for customer type and IPEMA, and the close-won date elsewhere", () => {
@@ -74,6 +76,22 @@ describe("buildPerformance", () => {
     expect(p.negotiation.map((o) => o.amount)).toEqual([9, 5]);
     expect(p.onSite.stages).toEqual([{ label: "Proposal", value: 40, count: 1 }]);
     expect(p.onSite.rows).toHaveLength(1);
+  });
+
+  it("counts net sales as product after discount plus shipping on this year's wins, and only when shipping is readable", () => {
+    const a = opp({ wonDate: d("2026-03-01"), closeDate: d("2026-03-01"), amount: 100 });
+    const old = opp({ wonDate: d("2025-12-01"), closeDate: d("2025-12-01"), amount: 100 });
+    const quotes = [
+      { opportunityExternalId: a.externalId, totalPrice: 95, netProductPrice: 80, shippingHandling: 12 },
+      { opportunityExternalId: old.externalId, totalPrice: 95, netProductPrice: 80, shippingHandling: 12 },
+    ];
+    const p = buildPerformance([a, old], quotes, today);
+    expect(p.netSalesThisYear).toBe(92);
+    expect(p.netSalesRows).toEqual([{ opportunity: a, amount: 92 }]);
+    const noShipping = buildPerformance([a], quotes, today, { shippingAvailable: false });
+    expect(noShipping.netSalesThisYear).toBeNull();
+    expect(noShipping.netSalesRows).toBeNull();
+    expect(buildPerformance([a], null, today).netSalesThisYear).toBeNull();
   });
 
   it("syncs wins from 1 January two years back", () => {
