@@ -4,6 +4,7 @@ import AdminDashboardPage from "@/app/admin/page";
 import PerformancePage from "@/app/admin/performance/page";
 import PerformanceListPage from "@/app/admin/performance/[list]/page";
 import { prisma } from "@/lib/db";
+import { formatAmount } from "@/lib/format";
 import { refreshCatalogFromSalesforce } from "@/server/services/catalog-service";
 import { getPerformance } from "@/server/services/performance-service";
 import { resetDatabase } from "./fixtures";
@@ -77,6 +78,12 @@ describe("Performance tab", () => {
     expect(sales).toContain("Product after discount + shipping");
     expect((sales.match(/Open ↗/g) ?? []).length).toBe(p.netSalesRows!.length);
     expect(p.netSalesThisYear).toBeGreaterThan(0);
+    // Direct sales: no discount on the opportunity (Josh, 21 Dec 2026).
+    const won = await page("won");
+    const direct = p.wonRows.filter((o) => !o.discountRate);
+    expect(direct.length).toBeGreaterThan(0);
+    expect(won).toContain(`Direct sales (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
+    expect((won.match(/>Direct</g) ?? []).length).toBe(direct.length);
     await expect(page("nope")).rejects.toThrow();
   });
 

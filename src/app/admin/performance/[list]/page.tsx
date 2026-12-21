@@ -12,6 +12,8 @@ type Row = { opportunity: PerformanceOpportunity; amount: number };
 type List = { title: string; dateLabel: string; date: (o: PerformanceOpportunity) => Date | null; amountLabel?: string; rows: Row[] | null };
 
 const byAmount = (rows: PerformanceOpportunity[]): Row[] => rows.map((o) => ({ opportunity: o, amount: o.amount ?? 0 }));
+/** A direct sale: no discount on the opportunity (Discount Rate blank or 0) (Josh, 21 Dec 2026). */
+const isDirect = (o: PerformanceOpportunity) => !o.discountRate;
 
 /** The opportunities behind each Performance tile, each linked to its Salesforce record (Josh, 17 Dec 2026). */
 export default async function PerformanceListPage({ params }: PageProps<"/admin/performance/[list]">) {
@@ -30,6 +32,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const view = lists[list];
   if (!view) notFound();
   const total = view.rows?.reduce((s, r) => s + r.amount, 0) ?? 0;
+  const direct = view.rows?.filter((r) => isDirect(r.opportunity)) ?? [];
 
   return (
     <div className="space-y-6">
@@ -39,6 +42,8 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
         {view.rows ? (
           <p className="mt-1 text-[13px] text-muted">
             {formatAmount(total)} · {view.rows.length} {pluralize(view.rows.length, "opportunity", "opportunities")}
+            <br />
+            Direct sales (no discount): {formatAmount(direct.reduce((s, r) => s + r.amount, 0))} · {direct.length} {pluralize(direct.length, "opportunity", "opportunities")}
           </p>
         ) : null}
       </div>
@@ -56,6 +61,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
                 <th className="py-2.5 pr-4 font-semibold">Owner</th>
                 <th className="py-2.5 pr-4 font-semibold">Stage</th>
                 <th className="py-2.5 pr-4 text-right font-semibold">{view.amountLabel ?? "Amount"}</th>
+                <th className="py-2.5 pr-4 font-semibold">Discount</th>
                 <th className="py-2.5 pr-4 font-semibold">{view.dateLabel}</th>
                 <th className="py-2.5 pr-5 font-semibold">Salesforce</th>
               </tr>
@@ -70,6 +76,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
                     <td className="py-2.5 pr-4">{o.ownerName ?? "—"}</td>
                     <td className="py-2.5 pr-4">{o.stageName}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">{formatAmount(amount)}</td>
+                    <td className="py-2.5 pr-4">{isDirect(o) ? <span className="font-semibold text-ink">Direct</span> : `${o.discountRate}%`}</td>
                     <td className="py-2.5 pr-4">{formatDay(view.date(o))}</td>
                     <td className="py-2.5 pr-5">
                       {url ? (
