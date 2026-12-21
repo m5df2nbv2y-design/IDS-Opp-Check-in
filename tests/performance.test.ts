@@ -28,6 +28,8 @@ describe("buildPerformance", () => {
     expect(p.wonByMonth[11]).toMatchObject({ label: "December", value: 50 });
     expect(p.monthClosing.map((o) => o.amount)).toEqual([50]);
     expect(p.wonRows.map((o) => o.amount)).toEqual([50, 100]);
+    // Direct sales: this year's wins with no discount (blank or 0).
+    expect(buildPerformance([...rows, opp({ wonDate: d("2026-05-01"), amount: 7, discountRate: 25 })], null, today).directRows.map((o) => o.amount)).toEqual([50, 100]);
   });
 
   it("uses the standard Close Date for customer type and IPEMA, and the close-won date elsewhere", () => {

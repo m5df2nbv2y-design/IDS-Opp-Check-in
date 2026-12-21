@@ -25,6 +25,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
     won: { title: `Closed Won, ${p.year} YTD`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.wonRows) },
     "net-revenue": { title: `Net total revenue, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
     "net-sales": { title: `Net sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
+    direct: { title: `Direct sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.directRows) },
     month: { title: `Closed in ${month}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.monthClosing) },
     negotiation: { title: "In Negotiation", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.negotiation) },
     "on-site": { title: "Open site-built", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.onSite.rows) },

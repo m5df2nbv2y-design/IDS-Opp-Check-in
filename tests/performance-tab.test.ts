@@ -58,7 +58,7 @@ describe("Performance tab", () => {
   it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {
     await refreshCatalogFromSalesforce("test");
     const html = renderToStaticMarkup(await PerformancePage());
-    const lists = ["won", "net-revenue", "net-sales", "month", "negotiation", "on-site"];
+    const lists = ["won", "net-revenue", "net-sales", "direct", "month", "negotiation", "on-site"];
     for (const list of lists) expect(html).toContain(`href="/admin/performance/${list}"`);
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     for (const list of ["won", "net-revenue", "month", "negotiation"]) expect(dashboard).toContain(`href="/admin/performance/${list}"`);
@@ -84,6 +84,8 @@ describe("Performance tab", () => {
     expect(direct.length).toBeGreaterThan(0);
     expect(won).toContain(`Direct sales (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
     expect((won.match(/>Direct</g) ?? []).length).toBe(direct.length);
+    const directList = await page("direct");
+    expect((directList.match(/>Direct</g) ?? []).length).toBe(p.directRows.length);
     await expect(page("nope")).rejects.toThrow();
   });
 
