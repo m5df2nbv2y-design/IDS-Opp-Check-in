@@ -8,6 +8,7 @@ import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { SelectionBar } from "@/components/admin/selection-bar";
 import { SelectionFilters } from "@/components/admin/selection-filters";
 import { SignalList, type SignalListItem } from "@/components/admin/signal-list";
+import { NeedsFocusTile } from "@/components/admin/needs-focus-tile";
 import { Card, StatTile } from "@/components/ui/primitives";
 import { formatCompactAmount, pluralize } from "@/lib/format";
 import { listCampaigns } from "@/server/services/campaign-service";
@@ -171,12 +172,7 @@ export default async function CampaignsPage({
           tone={shownNeedsAttention > 0 ? "warning" : "default"}
           hint="No recipient, not sendable"
         /></Link>
-        <Link href={statusHref("needs_focus")} className="rounded-card" title="Going quiet: not modified in Salesforce for over 90 days. Slipping: modified in the last 90 days, but the close date has passed."><StatTile
-          label="Needs focus"
-          value={focusRows.length}
-          tone={focusRows.length > 0 ? "warning" : "default"}
-          hint={`${formatCompactAmount(sumOf(focusRows))} · going quiet or slipping`}
-        /></Link>
+        <NeedsFocusTile rows={shownRows} href={statusHref("needs_focus")} />
         <Link href={statusHref("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
           label="Stale"
           value={staleRows.length}
