@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, EmptyState } from "@/components/ui/primitives";
-import { formatAmount, formatDay, pluralize } from "@/lib/format";
+import { formatAmount, formatDate, pluralize } from "@/lib/format";
 import { mountainToday } from "@/lib/focus";
 import type { PerformanceOpportunity } from "@/lib/performance";
 import { getPerformance } from "@/server/services/performance-service";
@@ -78,7 +78,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
                     <td className="py-2.5 pr-4">{o.stageName}</td>
                     <td className="py-2.5 pr-4 text-right tabular-nums">{formatAmount(amount)}</td>
                     <td className="py-2.5 pr-4">{isDirect(o) ? <span className="font-semibold text-ink">Direct</span> : `${o.discountRate}%`}</td>
-                    <td className="py-2.5 pr-4">{formatDay(view.date(o))}</td>
+                    <td className="py-2.5 pr-4">{formatDate(view.date(o))}</td>
                     <td className="py-2.5 pr-5">
                       {url ? (
                         <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">Open ↗</a>
