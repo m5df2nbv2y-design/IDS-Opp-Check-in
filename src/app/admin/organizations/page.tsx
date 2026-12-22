@@ -3,7 +3,7 @@ import { ActionButton } from "@/components/admin/action-button";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { AccountTypeBadge, Card, EmptyState, StageBadge, StatTile } from "@/components/ui/primitives";
 import { accountTypeLabel } from "@/lib/account-types";
-import { formatAmount, formatCompactAmount, pluralize } from "@/lib/format";
+import { formatAmount, formatCompactAmount, formatShortDate, pluralize } from "@/lib/format";
 import { RESOLUTION_REASON_LABELS, type ResolutionReason } from "@/server/services/recipient-resolution-service";
 import { getSalesforceService } from "@/server/integrations/salesforce";
 import { getLastCatalogRefresh, listOrganizations } from "@/server/services/catalog-service";
@@ -128,6 +128,7 @@ export default async function OrganizationsPage() {
                             <th className="px-5 py-2 pl-10 font-semibold">Opportunity</th>
                             <th className="py-2 pr-4 font-semibold">Stage</th>
                             <th className="py-2 pr-4 text-right font-semibold">Amount</th>
+                            <th className="py-2 pr-4 font-semibold">Close date</th>
                             <th className="py-2 pr-4 font-semibold">Routes to</th>
                             <th className="py-2 pr-5 font-semibold">IDS owner</th>
                           </tr>
@@ -146,6 +147,7 @@ export default async function OrganizationsPage() {
                               </td>
                               <td className="py-2.5 pr-4"><StageBadge stage={opportunity.currentStage} /></td>
                               <td className="py-2.5 pr-4 text-right font-medium tabular-nums text-ink">{formatAmount(opportunity.amount)}</td>
+                              <td className="whitespace-nowrap py-2.5 pr-4 tabular-nums">{formatShortDate(opportunity.closeDate) || "—"}</td>
                               <td className="py-2.5 pr-4">
                                 {opportunity.contact ? (
                                   <>
