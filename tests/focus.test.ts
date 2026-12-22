@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NeedsFocusTile } from "@/components/admin/needs-focus-tile";
 import { prisma } from "@/lib/db";
 import { daysBefore, focusGroup, mountainToday } from "@/lib/focus";
 import { getOrCreateDraft, listDraftAccounts } from "@/server/services/campaign-draft-service";
@@ -34,6 +36,23 @@ describe("focusGroup", () => {
     expect(group(ago(1), ago(10), ago(10))).toBe("slipping");
     expect(group(ago(400), null, ago(10))).toBe("slipping");
     expect(group(today, ago(10), ago(10))).toBeNull();
+  });
+});
+
+describe("Needs focus tile", () => {
+  it("breaks the number into its groups and counts deals with no logged activity in 90 days", () => {
+    const day = (days: number) => daysBefore(mountainToday(), days);
+    const html = renderToStaticMarkup(NeedsFocusTile({ href: "/x", rows: [
+      { focus: "going_quiet", amount: 1000, lastActivityAt: null },
+      { focus: "going_quiet", amount: 1000, lastActivityAt: day(91) },
+      { focus: "slipping", amount: 1000, lastActivityAt: day(90) },
+      { focus: "stale", amount: 9000, lastActivityAt: null },
+      { focus: null, amount: 9000, lastActivityAt: null },
+    ] })).replace(/<[^>]+>/g, "");
+    expect(html).toContain("$3K");
+    expect(html).toContain("2 going quiet:");
+    expect(html).toContain("1 slipping:");
+    expect(html).toContain("2 of 3 have no email, call or meeting logged in 90 days");
   });
 });
 

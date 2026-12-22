@@ -5,6 +5,7 @@ import { AttentionBanners } from "@/components/admin/attention-banners";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
 import { PLAY_COLORS } from "@/components/admin/target-markets";
+import { NeedsFocusTile } from "@/components/admin/needs-focus-tile";
 import { BarList, Card, Panel, StatTile, ValueTile } from "@/components/ui/primitives";
 import { formatCompactAmount, formatDay, pluralize } from "@/lib/format";
 import { TIERS } from "@/lib/partner-scorecard";
@@ -55,7 +56,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
 
   const rows = accounts.flatMap((account) => account.opportunities);
   const sumOf = (list: typeof rows) => list.reduce((sum, row) => sum + row.amount, 0);
-  const focusRows = rows.filter((row) => row.focus === "going_quiet" || row.focus === "slipping");
   const staleRows = rows.filter((row) => row.focus === "stale");
   const needsAttention = accounts.reduce((sum, a) => sum + a.needsAttentionCount, 0);
   const byStage = OPEN_PIPELINE_STAGES.map((stage) => ({ label: stage.label, value: sumOf(rows.filter((row) => row.currentStage === stage.value)) }));
@@ -96,12 +96,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             value={formatCompactAmount(sumOf(rows))}
             hint={`${rows.length} ${pluralize(rows.length, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
           /></Link>
-          <Link href={queue("needs_focus")} className="rounded-card" title="Going quiet: not modified in Salesforce for over 90 days. Slipping: modified in the last 90 days, but the close date has passed."><StatTile
-            label="Needs focus"
-            value={focusRows.length}
-            tone={focusRows.length > 0 ? "warning" : "default"}
-            hint={`${formatCompactAmount(sumOf(focusRows))} · going quiet or slipping`}
-          /></Link>
+          <NeedsFocusTile rows={rows} href={queue("needs_focus")} />
           <Link href={queue("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
             label="Stale"
             value={staleRows.length}

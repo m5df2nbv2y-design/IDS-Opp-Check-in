@@ -139,7 +139,7 @@ export function StatTile({
 }: {
   label: string;
   value: string | number;
-  hint?: string;
+  hint?: ReactNode;
   tone?: "default" | "brand" | "success" | "warning" | "danger";
   /** 0–1: draws a thin bar under the value. */
   progress?: number;
