@@ -24,7 +24,7 @@ describe("stale close-out list", () => {
     const today = mountainToday();
     const old = daysBefore(today, 400);
     const [a, b, fresh] = await prisma.opportunity.findMany({ where: { isOpen: true }, orderBy: { amount: "asc" }, take: 3 });
-    await prisma.opportunity.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { closeDate: old, salesforceLastActivityAt: null, internalRepId: a.internalRepId } });
+    await prisma.opportunity.updateMany({ where: { id: { in: [a.id, b.id] } }, data: { closeDate: old, salesforceLastActivityAt: null, salesforceLastModifiedAt: old, internalRepId: a.internalRepId } });
     await prisma.opportunity.update({ where: { id: fresh.id }, data: { closeDate: today, salesforceLastActivityAt: today } });
     await prisma.opportunity.updateMany({ where: { id: { notIn: [a.id, b.id] } }, data: { closeDate: today } });
 

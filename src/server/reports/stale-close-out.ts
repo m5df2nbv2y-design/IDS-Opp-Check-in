@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import { brand } from "@/lib/brand";
 import { prisma } from "@/lib/db";
-import { focusWhere, FOCUS_STALE_DAYS, mountainToday } from "@/lib/focus";
+import { focusWhere, FOCUS_QUIET_DAYS, FOCUS_STALE_DAYS, mountainToday } from "@/lib/focus";
 import { addSheet, CURRENCY } from "@/server/reports/pipeline-workbook";
 
 /** What happened to the opportunity in its most recent sent check-in. */
@@ -14,7 +14,7 @@ function latestCheckIn(items: { submittedAt: Date | null; skippedAt: Date | null
 
 /**
  * The Stale close-out list: every open opportunity with no Salesforce activity for over a
- * year and a close date over a year past, grouped by IDS owner so each owner can close or
+ * year, a close date over a year past and no change in 90 days, grouped by IDS owner so each owner can close or
  * update their own in Salesforce (Josh, 17 Dec 2026). Internal only; nothing is sent.
  */
 export async function renderStaleCloseOut(today = mountainToday()): Promise<Uint8Array> {
@@ -61,7 +61,7 @@ export async function renderStaleCloseOut(today = mountainToday()): Promise<Uint
   ], [...owners].sort((a, b) => b[1].amount - a[1].amount).map(([owner, o]) => ({ owner, ...o })));
 
   addSheet(workbook, "About", [{ header: "Note", key: "note", width: 120 }], [
-    { note: `As of ${today.toISOString().slice(0, 10)}. Stale: open, no Salesforce activity for over ${FOCUS_STALE_DAYS} days (or never), and the close date over ${FOCUS_STALE_DAYS} days past.` },
+    { note: `As of ${today.toISOString().slice(0, 10)}. Stale: open, no Salesforce activity for over ${FOCUS_STALE_DAYS} days (or never), the close date over ${FOCUS_STALE_DAYS} days past, and not modified in the last ${FOCUS_QUIET_DAYS} days.` },
     { note: "Close each one out in Salesforce (Closed Lost with a reason), or update its stage and close date if it is still alive. Changes show here after the next Refresh from Salesforce." },
     { note: "Latest check-in shows whether the partner was already asked about it in a sent check-in, and whether they answered." },
     { note: "Internal list. Do not send it to partners." },

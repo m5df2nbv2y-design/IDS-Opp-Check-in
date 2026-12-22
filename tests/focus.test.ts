@@ -9,23 +9,31 @@ const today = new Date("2026-12-11T00:00:00Z");
 const ago = (days: number) => daysBefore(today, days);
 
 describe("focusGroup", () => {
-  it("calls an opportunity stale when its last activity and close date are both over a year old", () => {
-    expect(focusGroup({ closeDate: ago(400), lastActivityAt: ago(500) }, today)).toBe("stale");
-    expect(focusGroup({ closeDate: ago(400), lastActivityAt: null }, today)).toBe("stale");
-    // A close date under a year past is not stale, even with no activity.
-    expect(focusGroup({ closeDate: ago(200), lastActivityAt: null }, today)).toBeNull();
+  const group = (closeDate: Date | null, lastActivityAt: Date | null, lastModifiedAt: Date | null) => focusGroup({ closeDate, lastActivityAt, lastModifiedAt }, today);
+
+  it("treats a record modified in the last 90 days as active, whatever its activity", () => {
+    expect(group(ago(-30), null, ago(90))).toBeNull();
+    expect(group(ago(-30), ago(500), ago(5))).toBeNull();
+    expect(group(null, ago(200), ago(5))).toBeNull();
   });
 
-  it("calls it going quiet when the last activity was 3 to 12 months ago", () => {
-    expect(focusGroup({ closeDate: ago(-30), lastActivityAt: ago(91) }, today)).toBe("going_quiet");
-    expect(focusGroup({ closeDate: ago(400), lastActivityAt: ago(365) }, today)).toBe("going_quiet");
-    expect(focusGroup({ closeDate: ago(-30), lastActivityAt: ago(90) }, today)).toBeNull();
+  it("calls it going quiet when it was not modified in 90 days", () => {
+    expect(group(ago(-30), ago(200), ago(91))).toBe("going_quiet");
+    expect(group(ago(-30), null, ago(91))).toBe("going_quiet");
+    expect(group(ago(-30), ago(5), ago(91))).toBe("going_quiet");
+    expect(group(ago(200), null, null)).toBe("going_quiet");
+    expect(group(ago(400), ago(365), ago(91))).toBe("going_quiet");
+  });
+
+  it("calls it stale when nothing changed in 90 days and activity and close date are over a year old", () => {
+    expect(group(ago(400), ago(500), ago(91))).toBe("stale");
+    expect(group(ago(400), null, null)).toBe("stale");
   });
 
   it("calls it slipping when it is active but the close date has passed", () => {
-    expect(focusGroup({ closeDate: ago(1), lastActivityAt: ago(10) }, today)).toBe("slipping");
-    expect(focusGroup({ closeDate: today, lastActivityAt: ago(10) }, today)).toBeNull();
-    expect(focusGroup({ closeDate: null, lastActivityAt: ago(10) }, today)).toBeNull();
+    expect(group(ago(1), ago(10), ago(10))).toBe("slipping");
+    expect(group(ago(400), null, ago(10))).toBe("slipping");
+    expect(group(today, ago(10), ago(10))).toBeNull();
   });
 });
 
@@ -38,22 +46,24 @@ describe("Needs focus and Stale on the dashboard list", () => {
     campaignId = (await getOrCreateDraft("test")).id;
     // One opportunity in each group, dated from the real Mountain-time today the list uses.
     const now = mountainToday();
-    const rows = await prisma.opportunity.findMany({ where: { isOpen: true }, orderBy: { externalId: "asc" }, take: 4 });
-    const set = (i: number, closeDays: number, activityDays: number | null) =>
-      prisma.opportunity.update({ where: { id: rows[i].id }, data: { closeDate: daysBefore(now, closeDays), salesforceLastActivityAt: activityDays === null ? null : daysBefore(now, activityDays) } });
-    await prisma.opportunity.updateMany({ data: { salesforceLastActivityAt: now, closeDate: daysBefore(now, -60) } });
-    await Promise.all([set(0, 500, null), set(1, -30, 200), set(2, 5, 10), set(3, -30, 5)]);
+    const rows = await prisma.opportunity.findMany({ where: { isOpen: true }, orderBy: { externalId: "asc" }, take: 7 });
+    const day = (days: number | null) => (days === null ? null : daysBefore(now, days));
+    const set = (i: number, closeDays: number | null, activityDays: number | null, modifiedDays: number | null) =>
+      prisma.opportunity.update({ where: { id: rows[i].id }, data: { closeDate: day(closeDays), salesforceLastActivityAt: day(activityDays), salesforceLastModifiedAt: day(modifiedDays) } });
+    await prisma.opportunity.updateMany({ data: { salesforceLastActivityAt: now, salesforceLastModifiedAt: now, closeDate: daysBefore(now, -60) } });
+    // Stale; quiet by date, by missing close date, by year-old close with later activity; slipping; two active.
+    await Promise.all([set(0, 500, null, null), set(1, -30, 200, 91), set(2, null, null, null), set(3, 400, 300, 200), set(4, 5, 10, 10), set(5, -30, null, 5), set(6, -30, 500, 90)]);
   });
 
   const ids = async (status: string) => (await listDraftAccounts(campaignId, { status })).flatMap((a) => a.opportunities).map((o) => o.focus);
 
   it("lists going quiet and slipping under Needs focus, and only stale under Stale", async () => {
-    expect((await ids("needs_focus")).sort()).toEqual(["going_quiet", "slipping"]);
+    expect((await ids("needs_focus")).sort()).toEqual(["going_quiet", "going_quiet", "going_quiet", "slipping"]);
     expect(await ids("stale")).toEqual(["stale"]);
   });
 
   it("labels every row with the same group the filters use", async () => {
     const all = await ids("all");
-    expect(all.filter(Boolean).sort()).toEqual(["going_quiet", "slipping", "stale"]);
+    expect(all.filter(Boolean).sort()).toEqual(["going_quiet", "going_quiet", "going_quiet", "slipping", "stale"]);
   });
 });
