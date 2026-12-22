@@ -1,4 +1,4 @@
-import { focusGroup, focusWhere, mountainToday, type FocusGroup } from "@/lib/focus";
+import { focusGroup, focusWhere, isFocusView, mountainToday, type FocusGroup } from "@/lib/focus";
 import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
 import { prisma } from "@/lib/db";
 import { validResponseDate } from "@/lib/client-response";
@@ -25,7 +25,7 @@ export type SelectionFilters = {
   search?: string;
   /** Internal IDS rep id. */
   ownerId?: string;
-  /** "all" | "eligible" | "needs_attention" | "selected" | "needs_focus" | "stale" */
+  /** "all" | "eligible" | "needs_attention" | "selected", or a FocusView ("needs_focus", "stale", ...) */
   status?: string;
   /** Open stage values (e.g. "PROPOSAL"); none, or none valid, shows every stage. */
   stages?: string[];
@@ -178,7 +178,7 @@ export async function listDraftAccounts(
       // AND, because the date window and search are each an OR: spread into one
       // object, search's OR silently replaced the date window's.
       AND: [
-        filters.status === "needs_focus" || filters.status === "stale" ? focusWhere(filters.status, today) : {},
+        isFocusView(filters.status) ? focusWhere(filters.status, today) : {},
         (() => {
           const range = toDayRange(filters.modifiedFrom, filters.modifiedTo);
           if (range.gte === undefined && range.lte === undefined) return {};

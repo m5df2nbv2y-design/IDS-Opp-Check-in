@@ -120,6 +120,14 @@ export default async function CampaignsPage({
   const staleRows = shownRows.filter((row) => row.focus === "stale");
   const sumOf = (rows: typeof shownRows) => rows.reduce((sum, row) => sum + row.amount, 0);
   const activeStatus = typeof params.status === "string" ? params.status : "";
+  // The lists behind the Needs focus tile's lines, shown under the Needs focus tab.
+  const focusLists = [
+    { status: "needs_focus", label: "All needing focus" },
+    { status: "going_quiet", label: "Going quiet" },
+    { status: "slipping", label: "Slipping" },
+    { status: "no_activity", label: "No email, call or meeting in 90 days" },
+  ];
+  const activeTab = focusLists.some((list) => list.status === activeStatus) ? "needs_focus" : activeStatus;
   const tabs = [
     { status: "", label: "All", count: shownOpportunities },
     { status: "eligible", label: "Ready", count: shownSendable },
@@ -172,7 +180,7 @@ export default async function CampaignsPage({
           tone={shownNeedsAttention > 0 ? "warning" : "default"}
           hint="No recipient, not sendable"
         /></Link>
-        <NeedsFocusTile rows={shownRows} href={statusHref("needs_focus")} />
+        <NeedsFocusTile rows={shownRows} href={statusHref} />
         <Link href={statusHref("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
           label="Stale"
           value={staleRows.length}
@@ -194,8 +202,8 @@ export default async function CampaignsPage({
               <Link
                 key={tab.status}
                 href={statusHref(tab.status)}
-                aria-current={activeStatus === tab.status ? "page" : undefined}
-                className={`rounded px-3 py-1 ${activeStatus === tab.status ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+                aria-current={activeTab === tab.status ? "page" : undefined}
+                className={`rounded px-3 py-1 ${activeTab === tab.status ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"}`}
               >
                 {tab.label} <span className="tabular-nums text-muted">{tab.count}</span>
               </Link>
@@ -205,6 +213,20 @@ export default async function CampaignsPage({
             <a href="/api/admin/reports/stale-close-out" className="text-[13px] font-medium text-brand hover:underline" title="Every stale opportunity, grouped by IDS owner, to close or update in Salesforce. Internal only.">
               Download close-out list (Excel)
             </a>
+          ) : null}
+          {activeTab === "needs_focus" ? (
+            <div className="flex w-full flex-wrap gap-x-5 gap-y-1 text-[13px]">
+              {focusLists.map((list) => (
+                <Link
+                  key={list.status}
+                  href={statusHref(list.status)}
+                  aria-current={activeStatus === list.status ? "page" : undefined}
+                  className={activeStatus === list.status ? "font-semibold text-brand" : "text-muted hover:text-ink hover:underline"}
+                >
+                  {list.label}
+                </Link>
+              ))}
+            </div>
           ) : null}
         </nav>
         <div className="border-b border-line bg-canvas/50 px-5 py-3"><SelectionFilters owners={owners} /></div>
