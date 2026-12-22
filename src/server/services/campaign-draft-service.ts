@@ -235,7 +235,7 @@ export async function listDraftAccounts(
       closeDate: opportunity.closeDate,
       lastModifiedAt: opportunity.salesforceLastModifiedAt,
       lastActivityAt: opportunity.salesforceLastActivityAt,
-      focus: opportunity.isOpen ? focusGroup({ closeDate: opportunity.closeDate, lastActivityAt: opportunity.salesforceLastActivityAt }, today) : null,
+      focus: opportunity.isOpen ? focusGroup({ closeDate: opportunity.closeDate, lastActivityAt: opportunity.salesforceLastActivityAt, lastModifiedAt: opportunity.salesforceLastModifiedAt }, today) : null,
       salesforceUrl: opportunity.salesforceUrl,
       ownerName: opportunity.internalRep.name,
       contactName: opportunity.contact?.name ?? null,

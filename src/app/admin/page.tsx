@@ -96,13 +96,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             value={formatCompactAmount(sumOf(rows))}
             hint={`${rows.length} ${pluralize(rows.length, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
           /></Link>
-          <Link href={queue("needs_focus")} className="rounded-card" title="Going quiet: last Salesforce activity 3 to 12 months ago. Slipping: active in the last 90 days but the close date has passed."><StatTile
+          <Link href={queue("needs_focus")} className="rounded-card" title="Going quiet: not modified in Salesforce for over 90 days. Slipping: modified in the last 90 days, but the close date has passed."><StatTile
             label="Needs focus"
             value={focusRows.length}
             tone={focusRows.length > 0 ? "warning" : "default"}
             hint={`${formatCompactAmount(sumOf(focusRows))} · going quiet or slipping`}
           /></Link>
-          <Link href={queue("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never) and the close date over a year past: candidates to close or update."><StatTile
+          <Link href={queue("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
             label="Stale"
             value={staleRows.length}
             hint={`${formatCompactAmount(sumOf(staleRows))} · no activity or close date in a year`}

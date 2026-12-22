@@ -1,13 +1,13 @@
 /**
- * Which open opportunities need focus, from Salesforce's own dates:
- * LastActivityDate (last logged task or event) and CloseDate.
+ * Which open opportunities need focus, from Salesforce's own dates (Josh, 22 Dec 2026).
+ * Last Modified decides: a record changed in the last 90 days is active, whatever its logged activity.
  *
- * - Stale: no activity for over a year (or never) and the close date over a year past. Cleanup candidates.
- * - Going quiet: last activity 3 to 12 months ago.
- * - Slipping: active in the last 90 days but the close date has passed.
+ * - Slipping: active, but the close date has passed.
+ * - Stale: not active, no logged activity for over a year (or never), and the close date over a year past. Cleanup candidates.
+ * - Going quiet: not active, and not stale.
  *
  * "Needs focus" on the dashboard is going quiet plus slipping: deals still alive that need a push.
- * All dates are calendar days at UTC midnight; `today` is the Mountain-time day.
+ * All dates are calendar days at UTC midnight except Last Modified; `today` is the Mountain-time day.
  */
 export const FOCUS_QUIET_DAYS = 90;
 export const FOCUS_STALE_DAYS = 365;
@@ -29,27 +29,26 @@ export function mountainToday(now = new Date()): Date {
   return new Date(`${day}T00:00:00Z`);
 }
 
-export function focusGroup(o: { closeDate: Date | null; lastActivityAt: Date | null }, today: Date): FocusGroup | null {
-  const quiet = daysBefore(today, FOCUS_QUIET_DAYS);
+export function focusGroup(o: { closeDate: Date | null; lastActivityAt: Date | null; lastModifiedAt: Date | null }, today: Date): FocusGroup | null {
   const year = daysBefore(today, FOCUS_STALE_DAYS);
-  const activity = o.lastActivityAt;
-  if (o.closeDate && o.closeDate < year && (!activity || activity < year)) return "stale";
-  if (activity && activity >= year && activity < quiet) return "going_quiet";
-  if (activity && activity >= quiet && o.closeDate && o.closeDate < today) return "slipping";
-  return null;
+  if (o.lastModifiedAt && o.lastModifiedAt >= daysBefore(today, FOCUS_QUIET_DAYS)) {
+    return o.closeDate && o.closeDate < today ? "slipping" : null;
+  }
+  return o.closeDate && o.closeDate < year && (!o.lastActivityAt || o.lastActivityAt < year) ? "stale" : "going_quiet";
 }
 
 /** The same rules as a Prisma filter on Opportunity, so the list and the tile counts agree with focusGroup. */
 export function focusWhere(view: "needs_focus" | "stale", today: Date) {
   const quiet = daysBefore(today, FOCUS_QUIET_DAYS);
   const year = daysBefore(today, FOCUS_STALE_DAYS);
+  const notModified = { OR: [{ salesforceLastModifiedAt: null }, { salesforceLastModifiedAt: { lt: quiet } }] };
   if (view === "stale") {
-    return { closeDate: { lt: year }, OR: [{ salesforceLastActivityAt: null }, { salesforceLastActivityAt: { lt: year } }] };
+    return { closeDate: { lt: year }, AND: [notModified, { OR: [{ salesforceLastActivityAt: null }, { salesforceLastActivityAt: { lt: year } }] }] };
   }
   return {
     OR: [
-      { salesforceLastActivityAt: { gte: year, lt: quiet } },
-      { salesforceLastActivityAt: { gte: quiet }, closeDate: { lt: today } },
+      { AND: [notModified, { OR: [{ closeDate: null }, { closeDate: { gte: year } }, { salesforceLastActivityAt: { gte: year } }] }] },
+      { salesforceLastModifiedAt: { gte: quiet }, closeDate: { lt: today } },
     ],
   };
 }
