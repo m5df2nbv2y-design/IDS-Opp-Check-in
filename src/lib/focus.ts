@@ -1,3 +1,5 @@
+import type { Prisma } from "@/generated/prisma/client";
+
 /**
  * Which open opportunities need focus, from Salesforce's own dates (Josh, 22 Dec 2026).
  * Last Modified decides: a record changed in the last 90 days is active, whatever its logged activity.
@@ -37,18 +39,25 @@ export function focusGroup(o: { closeDate: Date | null; lastActivityAt: Date | n
   return o.closeDate && o.closeDate < year && (!o.lastActivityAt || o.lastActivityAt < year) ? "stale" : "going_quiet";
 }
 
+/** The queue lists built on these rules. "no_activity": needs focus, with no email, call or meeting logged in 90 days. */
+export const FOCUS_VIEWS = ["needs_focus", "going_quiet", "slipping", "no_activity", "stale"] as const;
+export type FocusView = (typeof FOCUS_VIEWS)[number];
+export const isFocusView = (value: unknown): value is FocusView => FOCUS_VIEWS.includes(value as FocusView);
+
 /** The same rules as a Prisma filter on Opportunity, so the list and the tile counts agree with focusGroup. */
-export function focusWhere(view: "needs_focus" | "stale", today: Date) {
+export function focusWhere(view: FocusView, today: Date): Prisma.OpportunityWhereInput {
   const quiet = daysBefore(today, FOCUS_QUIET_DAYS);
   const year = daysBefore(today, FOCUS_STALE_DAYS);
+  const noActivitySince = (since: Date) => ({ OR: [{ salesforceLastActivityAt: null }, { salesforceLastActivityAt: { lt: since } }] });
   const notModified = { OR: [{ salesforceLastModifiedAt: null }, { salesforceLastModifiedAt: { lt: quiet } }] };
-  if (view === "stale") {
-    return { closeDate: { lt: year }, AND: [notModified, { OR: [{ salesforceLastActivityAt: null }, { salesforceLastActivityAt: { lt: year } }] }] };
+  const goingQuiet = { AND: [notModified, { OR: [{ closeDate: null }, { closeDate: { gte: year } }, { salesforceLastActivityAt: { gte: year } }] }] };
+  const slipping = { salesforceLastModifiedAt: { gte: quiet }, closeDate: { lt: today } };
+  const needsFocus = { OR: [goingQuiet, slipping] };
+  switch (view) {
+    case "stale": return { closeDate: { lt: year }, AND: [notModified, noActivitySince(year)] };
+    case "going_quiet": return goingQuiet;
+    case "slipping": return slipping;
+    case "no_activity": return { AND: [needsFocus, noActivitySince(quiet)] };
+    case "needs_focus": return needsFocus;
   }
-  return {
-    OR: [
-      { AND: [notModified, { OR: [{ closeDate: null }, { closeDate: { gte: year } }, { salesforceLastActivityAt: { gte: year } }] }] },
-      { salesforceLastModifiedAt: { gte: quiet }, closeDate: { lt: today } },
-    ],
-  };
 }

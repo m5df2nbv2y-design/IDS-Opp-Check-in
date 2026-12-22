@@ -42,13 +42,15 @@ describe("focusGroup", () => {
 describe("Needs focus tile", () => {
   it("breaks the number into its groups and counts deals with no logged activity in 90 days", () => {
     const day = (days: number) => daysBefore(mountainToday(), days);
-    const html = renderToStaticMarkup(NeedsFocusTile({ href: "/x", rows: [
+    const markup = renderToStaticMarkup(NeedsFocusTile({ href: (status) => `/q?status=${status}`, rows: [
       { focus: "going_quiet", amount: 1000, lastActivityAt: null },
       { focus: "going_quiet", amount: 1000, lastActivityAt: day(91) },
       { focus: "slipping", amount: 1000, lastActivityAt: day(90) },
       { focus: "stale", amount: 9000, lastActivityAt: null },
       { focus: null, amount: 9000, lastActivityAt: null },
-    ] })).replace(/<[^>]+>/g, "");
+    ] }));
+    const html = markup.replace(/<[^>]+>/g, "");
+    for (const status of ["needs_focus", "going_quiet", "slipping", "no_activity"]) expect(markup).toContain(`href="/q?status=${status}"`);
     expect(html).toContain("$3K");
     expect(html).toContain("2 going quiet:");
     expect(html).toContain("1 slipping:");
@@ -79,6 +81,13 @@ describe("Needs focus and Stale on the dashboard list", () => {
   it("lists going quiet and slipping under Needs focus, and only stale under Stale", async () => {
     expect((await ids("needs_focus")).sort()).toEqual(["going_quiet", "going_quiet", "going_quiet", "slipping"]);
     expect(await ids("stale")).toEqual(["stale"]);
+  });
+
+  it("opens each line of the tile on its own list", async () => {
+    expect(await ids("going_quiet")).toEqual(["going_quiet", "going_quiet", "going_quiet"]);
+    expect(await ids("slipping")).toEqual(["slipping"]);
+    // The slipping deal has activity 10 days ago; the three quiet ones have none in 90 days.
+    expect(await ids("no_activity")).toEqual(["going_quiet", "going_quiet", "going_quiet"]);
   });
 
   it("labels every row with the same group the filters use", async () => {

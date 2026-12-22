@@ -96,7 +96,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             value={formatCompactAmount(sumOf(rows))}
             hint={`${rows.length} ${pluralize(rows.length, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
           /></Link>
-          <NeedsFocusTile rows={rows} href={queue("needs_focus")} />
+          <NeedsFocusTile rows={rows} href={queue} />
           <Link href={queue("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
             label="Stale"
             value={staleRows.length}
