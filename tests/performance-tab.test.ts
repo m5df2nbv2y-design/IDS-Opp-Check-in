@@ -88,6 +88,8 @@ describe("Performance tab", () => {
     expect(direct.length).toBeGreaterThan(0);
     expect(won).toContain(`Direct sales (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
     expect((won.match(/>Direct</g) ?? []).length).toBe(direct.length);
+    // Plain calendar days, stored at midnight UTC: Mountain time would show the day before.
+    expect(won).toContain(`>${p.wonRows[0]!.wonDate!.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}<`);
     const directList = await page("direct");
     expect((directList.match(/>Direct</g) ?? []).length).toBe(p.directRows.length);
     await expect(page("nope")).rejects.toThrow();

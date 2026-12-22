@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { formatAmount, formatCompactAmount, formatDay } from "@/lib/format";
+import { formatAmount, formatCompactAmount, formatDate } from "@/lib/format";
 import type { Bar, PerformanceOpportunity } from "@/lib/performance";
 
 /** Rounds a chart's top up to 1, 2 or 5 times a power of ten, so the gridlines land on round amounts. */
@@ -83,12 +83,12 @@ export const COLUMNS = {
   stage: { header: "Stage", cell: (o) => o.stageName } as Column,
   amount: { header: "Amount", cell: (o) => (o.amount === null ? "—" : formatAmount(o.amount)), right: true } as Column,
   probability: { header: "Probability", cell: (o) => (o.probability === null ? "—" : `${o.probability}%`), right: true } as Column,
-  closeDate: { header: "Close date", cell: (o) => formatDay(o.closeDate) } as Column,
-  wonDate: { header: "Close won date", cell: (o) => formatDay(o.wonDate) } as Column,
-  created: { header: "Created", cell: (o) => formatDay(o.createdDate) } as Column,
-  lastStageChange: { header: "Last stage change", cell: (o) => formatDay(o.lastStageChangeDate) } as Column,
-  lastActivity: { header: "Last activity", cell: (o) => formatDay(o.lastActivityDate) } as Column,
-  lastModified: { header: "Last modified", cell: (o) => formatDay(o.lastModifiedDate) } as Column,
+  closeDate: { header: "Close date", cell: (o) => formatDate(o.closeDate) } as Column,
+  wonDate: { header: "Close won date", cell: (o) => formatDate(o.wonDate) } as Column,
+  created: { header: "Created", cell: (o) => formatDate(o.createdDate) } as Column,
+  lastStageChange: { header: "Last stage change", cell: (o) => formatDate(o.lastStageChangeDate) } as Column,
+  lastActivity: { header: "Last activity", cell: (o) => formatDate(o.lastActivityDate) } as Column,
+  lastModified: { header: "Last modified", cell: (o) => formatDate(o.lastModifiedDate) } as Column,
   projectType: { header: "Project type", cell: (o) => o.projectType ?? "—" } as Column,
   discount: { header: "Discount", cell: (o) => (o.discountRate === null ? "—" : `${o.discountRate}%`), right: true } as Column,
   owner: { header: "Owner", cell: (o) => o.ownerName ?? "—" } as Column,
