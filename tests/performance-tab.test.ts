@@ -60,6 +60,7 @@ describe("Performance tab", () => {
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     expect(dashboard).toContain('href="/admin/performance"');
     expect(dashboard).toContain("YTD");
+    expect(dashboard).toContain(`Growth, ${p.year} vs ${p.year - 1}`);
     expect(dashboard.replace(/<[^>]+>/g, " ")).not.toMatch(/revenue|(net|total|direct) sales/i);
   });
 
