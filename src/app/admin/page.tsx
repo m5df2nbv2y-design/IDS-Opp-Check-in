@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionButton } from "@/components/admin/action-button";
 import { AttentionBanners } from "@/components/admin/attention-banners";
+import { GrowthTile } from "@/components/admin/growth-tile";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
 import { PLAY_COLORS } from "@/components/admin/target-markets";
@@ -80,9 +81,10 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
 
       {performance.syncedAt ? (
         <Section title={`Performance · ${performance.year}`} href="/admin/performance" link="Performance">
-          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
             <Link href="/admin/performance/won" className="rounded-card"><StatTile label={`Closed Won, ${performance.year} YTD`} value={formatCompactAmount(performance.wonThisYear.amount)} hint={`${performance.wonThisYear.count} ${pluralize(performance.wonThisYear.count, "deal")} · products at list price, before discount`} tone="success" /></Link>
             <Link href="/admin/performance/net-revenue" className="rounded-card"><StatTile label={`Net total orders, ${performance.year}`} value={performance.netRevenueThisYear === null ? "—" : formatCompactAmount(performance.netRevenueThisYear)} hint="After discount, plus shipping, mobilization, surcharge and tax" /></Link>
+            <GrowthTile p={performance} />
             <Link href="/admin/performance/month" className="rounded-card"><StatTile label="Closed this month" value={formatCompactAmount(performance.monthClosing.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.monthClosing.length} ${pluralize(performance.monthClosing.length, "deal")}`} /></Link>
             <Link href="/admin/performance/negotiation" className="rounded-card"><StatTile label="In Negotiation" value={formatCompactAmount(performance.negotiation.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.negotiation.length} ${pluralize(performance.negotiation.length, "opportunity", "opportunities")}`} /></Link>
           </div>
