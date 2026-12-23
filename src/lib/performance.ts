@@ -41,18 +41,20 @@ export type Performance = {
   wonThisYear: { amount: number; count: number };
   /** The wins behind Closed Won this year, newest first. */
   wonRows: PerformanceOpportunity[];
-  /** The wins behind net total revenue, each with its syncing quote's total price; null when Quote is unreadable. */
+  /** The wins behind net total orders, each with its syncing quote's total price; null when Quote is unreadable. */
   netRevenueRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
-  /** Direct sales: this year's wins with no discount (Discount Rate blank or 0), newest first (Josh, 21 Dec 2026). */
+  /** Direct orders: this year's wins with no discount (Discount Rate blank or 0), newest first (Josh, 21 Dec 2026). */
   directRows: PerformanceOpportunity[];
   /** Gross products won by month: the same wins by close-won month, all 12 months. */
   wonByMonth: Bar[];
-  /** Net total revenue by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
+  /** IDS reports Orders, Sales, Backlog: a won deal is an order, and a sale only once it ships. The netRevenue and netSales names are internal. Net total orders by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
   netRevenueByMonth: Bar[] | null;
   netRevenueThisYear: number | null;
-  /** Net sales: each of this year's wins' syncing quote, product after discount (prod net disc) plus Shipping and Logistics; null when either is unreadable. */
+  /** Net orders: each of this year's wins' syncing quote, product after discount (prod net disc) plus Shipping and Logistics; null when either is unreadable. */
   netSalesRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
   netSalesThisYear: number | null;
+  /** Net orders growth: this year against last year up to the same calendar day; null when unreadable or last year had none by then (Josh, 22 Dec 2026). */
+  netSalesGrowth: { percent: number; lastYear: number; asOf: Date } | null;
   /** Monthly closing: stage Closed Won with a close-won date this month. */
   monthClosing: PerformanceOpportunity[];
   /** Won by state: wins with a close-won date this year or the two before, by Site State, split by year. */
@@ -90,7 +92,8 @@ export function buildPerformance(
   opportunities: PerformanceOpportunity[],
   quotes: PerformanceQuote[] | null,
   today: Date,
-  { shippingAvailable = true }: { shippingAvailable?: boolean } = {},
+  /** asOf: the day the data was read. A stale copy must not be measured against more of last year than it holds of this one. */
+  { shippingAvailable = true, asOf = today }: { shippingAvailable?: boolean; asOf?: Date } = {},
 ): Performance {
   const year = today.getUTCFullYear();
   const month = today.getUTCMonth();
@@ -113,12 +116,18 @@ export function buildPerformance(
     ?.filter((r) => yearOf(r.opportunity.wonDate) === year)
     .map((r) => ({ opportunity: r.opportunity, amount: r.quote.totalPrice ?? 0 }))
     .sort((a, b) => b.opportunity.wonDate!.getTime() - a.opportunity.wonDate!.getTime()) ?? null;
+  const netSales = (q: PerformanceQuote) => (q.netProductPrice ?? 0) + (q.shippingHandling ?? 0);
   const netSalesRows = shippingAvailable
     ? quoteRows
         ?.filter((r) => yearOf(r.opportunity.wonDate) === year)
-        .map((r) => ({ opportunity: r.opportunity, amount: (r.quote.netProductPrice ?? 0) + (r.quote.shippingHandling ?? 0) }))
+        .map((r) => ({ opportunity: r.opportunity, amount: netSales(r.quote) }))
         .sort((a, b) => b.opportunity.wonDate!.getTime() - a.opportunity.wonDate!.getTime()) ?? null
     : null;
+  const netSalesThisYear = netSalesRows ? netSalesRows.reduce((s, r) => s + r.amount, 0) : null;
+  const monthDay = (date: Date) => date.toISOString().slice(5, 10);
+  const lastYear = (quoteRows ?? [])
+    .filter((r) => yearOf(r.opportunity.wonDate) === year - 1 && monthDay(r.opportunity.wonDate!) <= monthDay(asOf))
+    .reduce((s, r) => s + netSales(r.quote), 0);
   const netRevenueByMonth = quoteRows
     ? monthly(quoteRows.filter((r) => yearOf(r.opportunity.wonDate) === year).map((r) => ({ date: r.opportunity.wonDate!, value: r.quote.totalPrice ?? 0 })))
     : null;
@@ -145,7 +154,8 @@ export function buildPerformance(
     netRevenueByMonth,
     netRevenueThisYear: netRevenueByMonth ? netRevenueByMonth.reduce((s, b) => s + b.value, 0) : null,
     netSalesRows,
-    netSalesThisYear: netSalesRows ? netSalesRows.reduce((s, r) => s + r.amount, 0) : null,
+    netSalesThisYear,
+    netSalesGrowth: netSalesThisYear !== null && lastYear > 0 && yearOf(asOf) === year ? { percent: ((netSalesThisYear - lastYear) / lastYear) * 100, lastYear, asOf } : null,
     monthClosing: opportunities
       .filter((o) => o.stageName === "Closed Won" && (o.probability === null || o.probability > 0) && yearOf(o.wonDate) === year && o.wonDate!.getUTCMonth() === month)
       .sort((a, b) => a.accountName.localeCompare(b.accountName)),

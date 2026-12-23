@@ -35,7 +35,7 @@ export async function getPerformance(today = mountainToday()): Promise<Performan
   // shortcut: the Salesforce address comes from any catalog opportunity's stored link; store it per row if orgs ever differ.
   const origin = linked?.salesforceUrl ? new URL(linked.salesforceUrl).origin : null;
   return {
-    ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today, { shippingAvailable: state?.shippingAvailable ?? false }),
+    ...buildPerformance(opportunities, state?.quotesAvailable ? quotes : null, today, { shippingAvailable: state?.shippingAvailable ?? false, asOf: state ? mountainToday(state.syncedAt) : today }),
     syncedAt: state?.syncedAt ?? null,
     salesforceUrl: (externalId) => (origin ? `${origin}/lightning/r/Opportunity/${externalId}/view` : null),
   };

@@ -45,18 +45,22 @@ describe("Performance tab", () => {
     expect(p.syncedAt).not.toBeNull();
     expect(p.netRevenueByMonth).not.toBeNull();
     const html = renderToStaticMarkup(await PerformancePage());
-    for (const part of ["Gross products won by month", "Net total revenue by month", "Monthly closing", "Won by state", "Won by customer type", "Top opportunities", "Closed Won by rep and distributor", "Closed Won by distributor", "IPEMA by category", "On-site opportunities by stage", "On-site opportunities"]) {
+    for (const part of ["Gross products won by month", "Net total orders by month", "Monthly closing", "Won by state", "Won by customer type", "Top opportunities", "Closed Won by rep and distributor", "Closed Won by distributor", "IPEMA by category", "On-site opportunities by stage", "On-site opportunities"]) {
       expect(html).toContain(part);
     }
     expect(html).toContain("Refresh from Salesforce");
+    // Orders, Sales, Backlog: a won deal is an order until it ships (Josh, 22 Dec 2026).
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/revenue|(net|total|direct) sales/i);
+    expect(html).toContain(`Growth, ${p.year} vs ${p.year - 1}`);
     // Each money tile says what it counts (Josh, 21 Dec 2026).
-    for (const note of ["products at list price, before discount", "After discount, plus shipping, mobilization, surcharge and tax", "After discount, plus shipping only", "sold with no discount"]) {
+    for (const note of ["products at list price, before discount", "After discount, plus shipping, mobilization, surcharge and tax", "After discount, plus shipping only", "won with no discount"]) {
       expect(html).toContain(note);
     }
 
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     expect(dashboard).toContain('href="/admin/performance"');
     expect(dashboard).toContain("YTD");
+    expect(dashboard.replace(/<[^>]+>/g, " ")).not.toMatch(/revenue|(net|total|direct) sales/i);
   });
 
   it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {
@@ -82,11 +86,11 @@ describe("Performance tab", () => {
     expect(sales).toContain("Product after discount + shipping");
     expect((sales.match(/Open ↗/g) ?? []).length).toBe(p.netSalesRows!.length);
     expect(p.netSalesThisYear).toBeGreaterThan(0);
-    // Direct sales: no discount on the opportunity (Josh, 21 Dec 2026).
+    // Direct orders: no discount on the opportunity (Josh, 21 Dec 2026).
     const won = await page("won");
     const direct = p.wonRows.filter((o) => !o.discountRate);
     expect(direct.length).toBeGreaterThan(0);
-    expect(won).toContain(`Direct sales (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
+    expect(won).toContain(`Direct orders (no discount): ${formatAmount(direct.reduce((s, o) => s + (o.amount ?? 0), 0))}`);
     expect((won.match(/>Direct</g) ?? []).length).toBe(direct.length);
     // Plain calendar days, stored at midnight UTC: Mountain time would show the day before.
     expect(won).toContain(`>${p.wonRows[0]!.wonDate!.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}<`);
