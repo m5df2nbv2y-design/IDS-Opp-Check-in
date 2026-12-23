@@ -23,9 +23,9 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const month = today.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
   const lists: Record<string, List> = {
     won: { title: `Closed Won, ${p.year} YTD`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.wonRows) },
-    "net-revenue": { title: `Net total sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
-    "net-sales": { title: `Net sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
-    direct: { title: `Direct sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.directRows) },
+    "net-revenue": { title: `Net total orders, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
+    "net-sales": { title: `Net orders, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
+    direct: { title: `Direct orders, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.directRows) },
     month: { title: `Closed in ${month}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.monthClosing) },
     negotiation: { title: "In Negotiation", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.negotiation) },
     "on-site": { title: "Open site-built", dateLabel: "Close date", date: (o) => o.closeDate, rows: byAmount(p.onSite.rows) },
@@ -44,7 +44,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
           <p className="mt-1 text-[13px] text-muted">
             {formatAmount(total)} · {view.rows.length} {pluralize(view.rows.length, "opportunity", "opportunities")}
             <br />
-            Direct sales (no discount): {formatAmount(direct.reduce((s, r) => s + r.amount, 0))} · {direct.length} {pluralize(direct.length, "opportunity", "opportunities")}
+            Direct orders (no discount): {formatAmount(direct.reduce((s, r) => s + r.amount, 0))} · {direct.length} {pluralize(direct.length, "opportunity", "opportunities")}
           </p>
         ) : null}
       </div>
