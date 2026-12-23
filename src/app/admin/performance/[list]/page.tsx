@@ -23,7 +23,7 @@ export default async function PerformanceListPage({ params }: PageProps<"/admin/
   const month = today.toLocaleString("en-US", { month: "long", timeZone: "UTC" });
   const lists: Record<string, List> = {
     won: { title: `Closed Won, ${p.year} YTD`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.wonRows) },
-    "net-revenue": { title: `Net total revenue, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
+    "net-revenue": { title: `Net total sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Quote total price", rows: p.netRevenueRows },
     "net-sales": { title: `Net sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, amountLabel: "Product after discount + shipping", rows: p.netSalesRows },
     direct: { title: `Direct sales, ${p.year}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.directRows) },
     month: { title: `Closed in ${month}`, dateLabel: "Close won date", date: (o) => o.wonDate, rows: byAmount(p.monthClosing) },

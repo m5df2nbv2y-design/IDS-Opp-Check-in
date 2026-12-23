@@ -41,13 +41,13 @@ export type Performance = {
   wonThisYear: { amount: number; count: number };
   /** The wins behind Closed Won this year, newest first. */
   wonRows: PerformanceOpportunity[];
-  /** The wins behind net total revenue, each with its syncing quote's total price; null when Quote is unreadable. */
+  /** The wins behind net total sales, each with its syncing quote's total price; null when Quote is unreadable. */
   netRevenueRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
   /** Direct sales: this year's wins with no discount (Discount Rate blank or 0), newest first (Josh, 21 Dec 2026). */
   directRows: PerformanceOpportunity[];
   /** Gross products won by month: the same wins by close-won month, all 12 months. */
   wonByMonth: Bar[];
-  /** Net total revenue by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
+  /** Shown as "sales": revenue is only recognized when the order ships. The netRevenue names are internal. Net total sales by month: syncing quotes' Total Price of this year's wins; null when Quote is unreadable. */
   netRevenueByMonth: Bar[] | null;
   netRevenueThisYear: number | null;
   /** Net sales: each of this year's wins' syncing quote, product after discount (prod net disc) plus Shipping and Logistics; null when either is unreadable. */

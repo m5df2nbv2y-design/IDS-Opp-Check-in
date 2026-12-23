@@ -45,10 +45,12 @@ describe("Performance tab", () => {
     expect(p.syncedAt).not.toBeNull();
     expect(p.netRevenueByMonth).not.toBeNull();
     const html = renderToStaticMarkup(await PerformancePage());
-    for (const part of ["Gross products won by month", "Net total revenue by month", "Monthly closing", "Won by state", "Won by customer type", "Top opportunities", "Closed Won by rep and distributor", "Closed Won by distributor", "IPEMA by category", "On-site opportunities by stage", "On-site opportunities"]) {
+    for (const part of ["Gross products won by month", "Net total sales by month", "Monthly closing", "Won by state", "Won by customer type", "Top opportunities", "Closed Won by rep and distributor", "Closed Won by distributor", "IPEMA by category", "On-site opportunities by stage", "On-site opportunities"]) {
       expect(html).toContain(part);
     }
     expect(html).toContain("Refresh from Salesforce");
+    // Wins are sales; revenue is only recognized when the order ships (Josh, 22 Dec 2026).
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/revenue/i);
     expect(html).toContain(`Growth, ${p.year} vs ${p.year - 1}`);
     // Each money tile says what it counts (Josh, 21 Dec 2026).
     for (const note of ["products at list price, before discount", "After discount, plus shipping, mobilization, surcharge and tax", "After discount, plus shipping only", "sold with no discount"]) {
@@ -58,6 +60,7 @@ describe("Performance tab", () => {
     const dashboard = renderToStaticMarkup(await AdminDashboardPage({ searchParams: Promise.resolve({}) } as never));
     expect(dashboard).toContain('href="/admin/performance"');
     expect(dashboard).toContain("YTD");
+    expect(dashboard.replace(/<[^>]+>/g, " ")).not.toMatch(/revenue/i);
   });
 
   it("links every tile to a list of its opportunities, each opening in Salesforce", async () => {

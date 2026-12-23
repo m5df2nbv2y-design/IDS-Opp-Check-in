@@ -51,7 +51,7 @@ export default async function PerformancePage() {
         <>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
             <Link href="/admin/performance/won" className="rounded-card transition hover:opacity-80"><StatTile label={`Closed Won, ${p.year} YTD`} value={formatCompactAmount(p.wonThisYear.amount)} hint={`${p.wonThisYear.count} ${pluralize(p.wonThisYear.count, "deal")} · products at list price, before discount`} tone="success" /></Link>
-            <Link href="/admin/performance/net-revenue" className="rounded-card transition hover:opacity-80"><StatTile label={`Net total revenue, ${p.year}`} value={p.netRevenueThisYear === null ? "—" : formatCompactAmount(p.netRevenueThisYear)} hint={p.netRevenueThisYear === null ? "Quotes not readable" : "After discount, plus shipping, mobilization, surcharge and tax"} /></Link>
+            <Link href="/admin/performance/net-revenue" className="rounded-card transition hover:opacity-80"><StatTile label={`Net total sales, ${p.year}`} value={p.netRevenueThisYear === null ? "—" : formatCompactAmount(p.netRevenueThisYear)} hint={p.netRevenueThisYear === null ? "Quotes not readable" : "After discount, plus shipping, mobilization, surcharge and tax"} /></Link>
             <Link href="/admin/performance/net-sales" className="rounded-card transition hover:opacity-80"><StatTile label={`Net sales, ${p.year}`} value={p.netSalesThisYear === null ? "—" : formatCompactAmount(p.netSalesThisYear)} hint={p.netSalesThisYear === null ? "Shipping not readable yet" : "After discount, plus shipping only"} /></Link>
             <Link href="/admin/performance/net-sales" className="rounded-card transition hover:opacity-80"><StatTile label={`Growth, ${p.year} vs ${p.year - 1}`} value={signedPercent(growth?.percent ?? null)} hint={growth ? `Net sales: ${formatCompactAmount(p.netSalesThisYear!)}, against ${formatCompactAmount(growth.lastYear)} by the same day last year (${formatShortDate(growth.asOf).split(",")[0]})` : `No ${p.year - 1} net sales to compare yet`} tone={!growth ? "default" : growth.percent < 0 ? "danger" : "success"} /></Link>
             <Link href="/admin/performance/direct" className="rounded-card transition hover:opacity-80"><StatTile label={`Direct sales, ${p.year}`} value={formatCompactAmount(p.directRows.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${p.directRows.length} ${pluralize(p.directRows.length, "deal")} sold with no discount, at list price`} /></Link>
@@ -64,8 +64,8 @@ export default async function PerformancePage() {
             <Panel title="Gross products won by month" aside={`${formatAmount(p.wonThisYear.amount)} in ${p.year}`}>
               <MonthLine months={p.wonByMonth} label={`Closed Won by month, ${p.year}`} />
             </Panel>
-            <Panel title="Net total revenue by month" aside={p.netRevenueThisYear === null ? "Quotes not readable" : `${formatAmount(p.netRevenueThisYear)} in ${p.year}`}>
-              {p.netRevenueByMonth ? <MonthLine months={p.netRevenueByMonth} label={`Net total revenue by month, ${p.year}`} /> : <p className="text-[13px] text-muted">The app can&apos;t read Salesforce quotes yet.</p>}
+            <Panel title="Net total sales by month" aside={p.netRevenueThisYear === null ? "Quotes not readable" : `${formatAmount(p.netRevenueThisYear)} in ${p.year}`}>
+              {p.netRevenueByMonth ? <MonthLine months={p.netRevenueByMonth} label={`Net total sales by month, ${p.year}`} /> : <p className="text-[13px] text-muted">The app can&apos;t read Salesforce quotes yet.</p>}
             </Panel>
           </div>
 
