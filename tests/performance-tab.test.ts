@@ -49,6 +49,7 @@ describe("Performance tab", () => {
       expect(html).toContain(part);
     }
     expect(html).toContain("Refresh from Salesforce");
+    expect(html).toContain(`Growth, ${p.year} vs ${p.year - 1}`);
     // Each money tile says what it counts (Josh, 21 Dec 2026).
     for (const note of ["products at list price, before discount", "After discount, plus shipping, mobilization, surcharge and tax", "After discount, plus shipping only", "sold with no discount"]) {
       expect(html).toContain(note);

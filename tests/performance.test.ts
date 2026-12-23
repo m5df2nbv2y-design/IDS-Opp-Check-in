@@ -94,6 +94,20 @@ describe("buildPerformance", () => {
     expect(buildPerformance([a], null, today).netSalesThisYear).toBeNull();
   });
 
+  it("measures net sales growth against last year up to the same day the data was read", () => {
+    const wins = [["2026-03-01", 150], ["2025-03-01", 60], ["2025-12-17", 40], ["2025-12-18", 500], ["2024-03-01", 900]] as const;
+    const rows = wins.map(([day]) => opp({ wonDate: d(day) }));
+    const quotes = rows.map((o, i) => ({ opportunityExternalId: o.externalId, totalPrice: 0, netProductPrice: wins[i][1] - 10, shippingHandling: 10 }));
+    expect(buildPerformance(rows, quotes, today).netSalesGrowth).toEqual({ percent: 50, lastYear: 100, asOf: today });
+    // Read a day earlier: last year's 17 December sale is left out.
+    expect(buildPerformance(rows, quotes, today, { asOf: d("2026-12-16") }).netSalesGrowth).toMatchObject({ percent: 150, lastYear: 60 });
+    // Nothing to compare: no sales by then last year, unreadable quotes, or a copy read before this year began.
+    expect(buildPerformance(rows, quotes, today, { asOf: d("2026-02-01") }).netSalesGrowth).toBeNull();
+    expect(buildPerformance(rows, null, today).netSalesGrowth).toBeNull();
+    expect(buildPerformance(rows, quotes, today, { shippingAvailable: false }).netSalesGrowth).toBeNull();
+    expect(buildPerformance(rows, quotes, today, { asOf: d("2025-12-31") }).netSalesGrowth).toBeNull();
+  });
+
   it("syncs wins from 1 January two years back", () => {
     expect(performanceSince(today).toISOString().slice(0, 10)).toBe("2024-01-01");
   });
