@@ -2,13 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActionButton } from "@/components/admin/action-button";
 import { AttentionBanners } from "@/components/admin/attention-banners";
-import { GrowthTile } from "@/components/admin/growth-tile";
+import { lastYearNote } from "@/components/admin/growth-tile";
 import { LastRefreshed } from "@/components/admin/last-refreshed";
 import { MAP_VIEWS, PartnerMaps, type MapView } from "@/components/admin/partner-maps";
 import { PLAY_COLORS } from "@/components/admin/target-markets";
-import { NeedsFocusTile } from "@/components/admin/needs-focus-tile";
+import { MonthLine } from "@/components/admin/performance-charts";
+import { PipelineHealth } from "@/components/admin/pipeline-health";
 import { BarList, Card, Panel, StatTile, ValueTile } from "@/components/ui/primitives";
-import { formatCompactAmount, formatDay, pluralize } from "@/lib/format";
+import { formatCompactAmount, formatDay, pluralize, signedPercent } from "@/lib/format";
 import { TIERS } from "@/lib/partner-scorecard";
 import type { MarketPlay } from "@/lib/state-market";
 import { OPEN_PIPELINE_STAGES } from "@/lib/stages";
@@ -57,16 +58,17 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
 
   const rows = accounts.flatMap((account) => account.opportunities);
   const sumOf = (list: typeof rows) => list.reduce((sum, row) => sum + row.amount, 0);
-  const staleRows = rows.filter((row) => row.focus === "stale");
   const needsAttention = accounts.reduce((sum, a) => sum + a.needsAttentionCount, 0);
   const byStage = OPEN_PIPELINE_STAGES.map((stage) => ({ label: stage.label, value: sumOf(rows.filter((row) => row.currentStage === stage.value)) }));
   const sent = campaigns.filter((campaign) => campaign.status !== "DRAFT");
   const highRisk = health.partners.filter((p) => p.riskLevel === "Critical" || p.riskLevel === "High").length;
   const plays = (Object.keys(PLAY_COLORS) as MarketPlay[]).map((play) => ({ play, states: health.targets.filter((t) => t.play === play).map((t) => t.market.code) }));
+  const growth = performance.netSalesGrowth;
+  const toReview = [problems.length ? `${problems.length} to fix` : null, skipped.length ? `${skipped.length} to review` : null].filter(Boolean).join(" · ");
   const queue = (status: string) => `/admin/campaigns?status=${status}#queue`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[24px] font-semibold tracking-tight text-ink">Dashboard</h1>
@@ -77,84 +79,38 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
         </ActionButton>
       </div>
 
-      <AttentionBanners problems={problems} skipped={skipped} />
-
       {performance.syncedAt ? (
         <Section title={`Performance · ${performance.year}`} href="/admin/performance" link="Performance">
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
-            <Link href="/admin/performance/won" className="rounded-card"><StatTile label={`Closed Won, ${performance.year} YTD`} value={formatCompactAmount(performance.wonThisYear.amount)} hint={`${performance.wonThisYear.count} ${pluralize(performance.wonThisYear.count, "deal")} · products at list price, before discount`} tone="success" /></Link>
-            <Link href="/admin/performance/net-revenue" className="rounded-card"><StatTile label={`Net total orders, ${performance.year}`} value={performance.netRevenueThisYear === null ? "—" : formatCompactAmount(performance.netRevenueThisYear)} hint="After discount, plus shipping, mobilization, surcharge and tax" /></Link>
-            <GrowthTile p={performance} />
-            <Link href="/admin/performance/month" className="rounded-card"><StatTile label="Closed this month" value={formatCompactAmount(performance.monthClosing.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.monthClosing.length} ${pluralize(performance.monthClosing.length, "deal")}`} /></Link>
-            <Link href="/admin/performance/negotiation" className="rounded-card"><StatTile label="In Negotiation" value={formatCompactAmount(performance.negotiation.reduce((s, o) => s + (o.amount ?? 0), 0))} hint={`${performance.negotiation.length} ${pluralize(performance.negotiation.length, "opportunity", "opportunities")}`} /></Link>
-          </div>
+          <Card className="overflow-hidden">
+            <div className="grid gap-6 p-5 lg:grid-cols-[250px_minmax(0,1fr)] lg:p-6">
+              <Link href="/admin/performance/net-sales" className="rounded transition hover:opacity-80" title="Won deals by close won date: products after discount, plus shipping.">
+                <div className="text-[13px] text-muted">Net orders, {performance.year}</div>
+                <div className="mt-1 text-[48px] font-semibold leading-none tracking-tight tabular-nums text-ink">{performance.netSalesThisYear === null ? "—" : formatCompactAmount(performance.netSalesThisYear)}</div>
+                <div className="mt-5 text-[13px] text-muted">Growth, {performance.year} vs {performance.year - 1}</div>
+                <div className={`mt-1 text-[28px] font-semibold leading-none tabular-nums ${!growth ? "text-ink" : growth.percent < 0 ? "text-danger" : "text-success"}`}>{signedPercent(growth?.percent ?? null)}</div>
+                <div className="mt-2 text-[12px] text-muted">{growth ? `Against ${lastYearNote(performance)}` : `No ${performance.year - 1} net orders to compare yet`}</div>
+              </Link>
+              <div>
+                <h3 className="mb-4 text-[13px] text-muted">Net orders by month</h3>
+                {performance.netSalesByMonth ? <MonthLine months={performance.netSalesByMonth} label={`Net orders by month, ${performance.year}`} /> : <p className="text-[13px] text-muted">The app can&apos;t read shipping on Salesforce quotes yet.</p>}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-px border-t border-line bg-line lg:grid-cols-4">
+              <Stat href="/admin/performance/won" label={`Closed Won, ${performance.year} YTD`} value={formatCompactAmount(performance.wonThisYear.amount)} note={`${performance.wonThisYear.count} ${pluralize(performance.wonThisYear.count, "deal")} at list price`} title="Products at list price, before discount." />
+              <Stat href="/admin/performance/net-revenue" label={`Net total orders, ${performance.year}`} value={performance.netRevenueThisYear === null ? "—" : formatCompactAmount(performance.netRevenueThisYear)} note="After discount, all charges" title="After discount, plus shipping, mobilization, surcharge and tax." />
+              <Stat href="/admin/performance/month" label="Closed this month" value={formatCompactAmount(performance.monthClosing.reduce((s, o) => s + (o.amount ?? 0), 0))} note={`${performance.monthClosing.length} ${pluralize(performance.monthClosing.length, "deal")} at list price`} />
+              <Stat href="/admin/performance/negotiation" label="In Negotiation" value={formatCompactAmount(performance.negotiation.reduce((s, o) => s + (o.amount ?? 0), 0))} note={`${performance.negotiation.length} ${pluralize(performance.negotiation.length, "opportunity", "opportunities")}`} />
+            </div>
+          </Card>
         </Section>
       ) : null}
 
-      <Section title="Pipeline" href="/admin/campaigns#queue" link="Campaigns">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Link href="/admin/campaigns#queue" className="rounded-card"><StatTile
-            label="Open pipeline"
-            value={formatCompactAmount(sumOf(rows))}
-            hint={`${rows.length} ${pluralize(rows.length, "opportunity", "opportunities")} · ${accounts.length} ${pluralize(accounts.length, "account")}`}
-          /></Link>
-          <NeedsFocusTile rows={rows} href={queue} />
-          <Link href={queue("stale")} className="rounded-card" title="No Salesforce activity for over a year (or never), the close date over a year past, and not modified in the last 90 days: candidates to close or update."><StatTile
-            label="Stale"
-            value={staleRows.length}
-            hint={`${formatCompactAmount(sumOf(staleRows))} · no activity or close date in a year`}
-          /></Link>
-          <Link href={queue("needs_attention")} className="rounded-card"><StatTile
-            label="Needs attention"
-            value={needsAttention}
-            tone={needsAttention > 0 ? "warning" : "default"}
-            hint="No recipient, not sendable"
-          /></Link>
-        </div>
-      </Section>
-
-      <Section title={`Check-ins · ${results.campaignCount === 1 ? "1 sent campaign" : `${results.campaignCount} sent campaigns`}`} href="/admin/analytics" link="Measurement">
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Link href="/admin/analytics" className="rounded-card"><ValueTile
-            label="Responses"
-            value={formatCompactAmount(results.responded.value)}
-            count={results.responded.count}
-            hint={results.emailed.count > 0 ? `${Math.round((results.responded.count / results.emailed.count) * 100)}% of ${results.emailed.count} emailed` : "none emailed yet"}
-            tone={results.responded.count > 0 ? "success" : "default"}
-          /></Link>
-          <Link href="/admin/analytics" className="rounded-card"><ValueTile
-            label="Moved forward"
-            value={formatCompactAmount(results.movedForward.value)}
-            count={results.movedForward.count}
-            hint={results.movedBack.count > 0 ? `${results.movedBack.count} moved back` : undefined}
-            note="Contact moved it to a later stage (e.g. Proposal → Negotiation)"
-            tone={results.movedForward.count > 0 ? "success" : "default"}
-          /></Link>
-          <Link href="/admin/analytics" className="rounded-card"><ValueTile
-            label="Closed out by the customer"
-            value={formatCompactAmount(results.closedOut.value)}
-            count={results.closedOut.count}
-            hint="pipeline cleaned up"
-          /></Link>
-          <Link href="/admin/analytics?unwritten=1#not-written" className="rounded-card"><StatTile
-            label="Written to Salesforce"
-            value={results.writtenToSalesforce}
-            progress={results.responded.count ? results.writtenToSalesforce / results.responded.count : 0}
-            hint={`of ${results.responded.count} answered · ${results.notWritten.length} not written`}
-          /></Link>
-        </div>
-      </Section>
-
-      <Section title="Partners" href="/admin/partner-health" link="Partner Health">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-          {TIERS.map((tier) => (
-            <Link key={tier} href={`/admin/partner-health?tier=${encodeURIComponent(tier)}`} className="rounded-card">
-              <StatTile label={tier} value={health.partners.filter((p) => p.tier === tier).length} tone={tier === "Strategic" ? "success" : tier === "Develop" ? "warning" : "default"} />
-            </Link>
-          ))}
-          <Link href="/admin/partner-health?sort=risk" className="rounded-card">
-            <StatTile label="High or critical risk" value={highRisk} tone={highRisk > 0 ? "warning" : "default"} />
-          </Link>
+      <Section title="Pipeline" href="/admin/campaigns#queue" link="Campaigns" badge={toReview ? <a href="#operations" className="rounded-full bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100">{toReview}</a> : null}>
+        <div className="grid gap-4 [&>*]:min-w-0 lg:grid-cols-2">
+          <PipelineHealth rows={rows} accounts={accounts.length} href={queue} />
+          <Panel title="Pipeline by stage" aside="Open value">
+            <BarList rows={byStage.map((stage) => ({ label: stage.label, value: stage.value, display: formatCompactAmount(stage.value) }))} />
+          </Panel>
         </div>
       </Section>
 
@@ -187,13 +143,61 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
         </div>
       </Section>
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Panel className="lg:col-span-3" title="Pipeline by stage" aside="Open value">
-          <BarList rows={byStage.map((stage) => ({ label: stage.label, value: stage.value, display: formatCompactAmount(stage.value) }))} />
-        </Panel>
-        <Card className="p-5 lg:col-span-2">
+      <section id="operations" className="scroll-mt-20 space-y-5 border-t border-line pt-6">
+        <h2 className="text-[17px] font-semibold text-ink">Operations</h2>
+        <AttentionBanners problems={problems} skipped={skipped} />
+      <Section title={`Check-ins · ${results.campaignCount === 1 ? "1 sent campaign" : `${results.campaignCount} sent campaigns`}`} href="/admin/analytics" link="Measurement" nested>
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <Link href="/admin/analytics" className="rounded-card"><ValueTile
+            label="Responses"
+            value={formatCompactAmount(results.responded.value)}
+            count={results.responded.count}
+            hint={results.emailed.count > 0 ? `${Math.round((results.responded.count / results.emailed.count) * 100)}% of ${results.emailed.count} emailed` : "none emailed yet"}
+          /></Link>
+          <Link href="/admin/analytics" className="rounded-card"><ValueTile
+            label="Moved forward"
+            value={formatCompactAmount(results.movedForward.value)}
+            count={results.movedForward.count}
+            hint={results.movedBack.count > 0 ? `${results.movedBack.count} moved back` : undefined}
+            note="Contact moved it to a later stage (e.g. Proposal → Negotiation)"
+            tone={results.movedForward.count > 0 ? "success" : "default"}
+          /></Link>
+          <Link href="/admin/analytics" className="rounded-card"><ValueTile
+            label="Closed out by the customer"
+            value={formatCompactAmount(results.closedOut.value)}
+            count={results.closedOut.count}
+            hint="pipeline cleaned up"
+          /></Link>
+          <Link href="/admin/analytics?unwritten=1#not-written" className="rounded-card"><StatTile
+            label="Written to Salesforce"
+            value={results.writtenToSalesforce}
+            progress={results.responded.count ? results.writtenToSalesforce / results.responded.count : 0}
+            hint={`of ${results.responded.count} answered · ${results.notWritten.length} not written`}
+          /></Link>
+        </div>
+      </Section>
+      <Section title="Partners" href="/admin/partner-health" link="Partner Health" nested>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {TIERS.map((tier) => (
+            <Link key={tier} href={`/admin/partner-health?tier=${encodeURIComponent(tier)}`} className="rounded-card">
+              <StatTile label={tier} value={health.partners.filter((p) => p.tier === tier).length} />
+            </Link>
+          ))}
+          <Link href="/admin/partner-health?sort=risk" className="rounded-card">
+            <StatTile label="High or critical risk" value={highRisk} tone={highRisk > 0 ? "warning" : "default"} />
+          </Link>
+        </div>
+      </Section>
+        <div className="grid gap-4 lg:grid-cols-[1fr_3fr]">
+          <Link href={queue("needs_attention")} className="rounded-card"><StatTile
+            label="Needs attention"
+            value={needsAttention}
+            tone={needsAttention > 0 ? "warning" : "default"}
+            hint="No recipient, not sendable"
+          /></Link>
+        <Card className="p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-[15px] font-semibold text-ink">Recent campaigns</h2>
+            <h3 className="text-[15px] font-semibold text-ink">Recent campaigns</h3>
             <Link href="/admin/campaigns" className="text-[12px] font-semibold text-brand hover:underline">All campaigns</Link>
           </div>
           {sent.length === 0 ? (
@@ -212,17 +216,33 @@ export default async function DashboardPage({ searchParams }: PageProps<"/admin"
             </ul>
           )}
         </Card>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }
 
-function Section({ title, href, link, children }: { title: string; href: string; link: string; children: React.ReactNode }) {
+/** One figure in the strip under the headline; the full definition shows on hover. */
+function Stat({ href, label, value, note, title }: { href: string; label: string; value: string; note: string; title?: string }) {
+  return (
+    <Link href={href} title={title} className="bg-white px-5 py-4 transition hover:bg-canvas/60">
+      <div className="text-[12px] text-muted">{label}</div>
+      <div className="mt-0.5 text-[20px] font-semibold tabular-nums text-ink">{value}</div>
+      <div className="text-[12px] text-muted">{note}</div>
+    </Link>
+  );
+}
+
+function Section({ title, href, link, badge, nested = false, children }: { title: string; href: string; link: string; badge?: React.ReactNode; nested?: boolean; children: React.ReactNode }) {
+  const Heading = nested ? "h3" : "h2";
   return (
     <section className="space-y-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
-        <Link href={href} className="text-[12px] font-semibold text-brand hover:underline">{link} →</Link>
+        <Heading className="text-[15px] font-semibold text-ink">{title}</Heading>
+        <span className="flex items-baseline gap-3">
+          {badge}
+          <Link href={href} className="text-[12px] font-semibold text-brand hover:underline">{link} →</Link>
+        </span>
       </div>
       {children}
     </section>

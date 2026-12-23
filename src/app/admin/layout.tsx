@@ -34,9 +34,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="ids-admin min-h-dvh bg-canvas text-ink">
       <aside className="ids-sidebar">
-        <div className="px-5 pt-6">
-          <Link href="/admin" aria-label="IDS dashboard" className="block rounded-lg bg-white px-4 py-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={766} height={385} priority className="mx-auto h-auto w-32" /></Link>
-          <p className="mb-4 mt-5 px-1 text-[12px] font-semibold uppercase tracking-[0.14em] text-white/40">{brand.productName}</p>
+        <div className="px-4 pt-5">
+          <Link href="/admin" aria-label="IDS dashboard" className="block rounded-lg bg-white px-4 py-3"><Image src="/brand/ids-orange-logo.png" alt="IDS" width={766} height={385} priority className="mx-auto h-auto w-28" /></Link>
+          <p className="mb-4 mt-5 whitespace-nowrap px-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-white/50">{brand.productName}</p>
         </div>
         <AdminNav />
         <div className="mt-auto border-t border-white/10 px-5 py-4">
@@ -48,8 +48,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-line bg-white/90 px-4 py-3 backdrop-blur sm:px-8">
           <AdminBreadcrumb />
           <div className="flex flex-wrap items-center gap-2 text-[12px]">
-            <StatusPill live={!demo} label={demo ? "Salesforce simulated" : "Salesforce live"} />
-            <StatusPill live={!email.info.simulated} label={email.info.simulated ? "Email simulated" : "Email live"} />
+            {demo ? <StatusPill live={false} label="Salesforce simulated" /> : null}
+            {email.info.simulated ? <StatusPill live={false} label="Email simulated" /> : null}
+            {!demo && !email.info.simulated ? <StatusPill live label="Salesforce and email live" /> : null}
           </div>
         </header>
         <div className="ids-mobile-nav"><AdminNav /></div>

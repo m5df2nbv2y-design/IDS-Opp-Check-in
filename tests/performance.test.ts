@@ -87,6 +87,7 @@ describe("buildPerformance", () => {
     ];
     const p = buildPerformance([a, old], quotes, today);
     expect(p.netSalesThisYear).toBe(92);
+    expect(p.netSalesByMonth!.map((m) => m.value)).toEqual([0, 0, 92, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     expect(p.netSalesRows).toEqual([{ opportunity: a, amount: 92 }]);
     const noShipping = buildPerformance([a], quotes, today, { shippingAvailable: false });
     expect(noShipping.netSalesThisYear).toBeNull();
