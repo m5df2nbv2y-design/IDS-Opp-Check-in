@@ -53,6 +53,8 @@ export type Performance = {
   /** Net orders: each of this year's wins' syncing quote, product after discount (prod net disc) plus Shipping and Logistics; null when either is unreadable. */
   netSalesRows: { opportunity: PerformanceOpportunity; amount: number }[] | null;
   netSalesThisYear: number | null;
+  /** Net orders by close-won month; adds up to netSalesThisYear. */
+  netSalesByMonth: Bar[] | null;
   /** Net orders growth: this year against last year up to the same calendar day; null when unreadable or last year had none by then (Josh, 22 Dec 2026). */
   netSalesGrowth: { percent: number; lastYear: number; asOf: Date } | null;
   /** Monthly closing: stage Closed Won with a close-won date this month. */
@@ -155,6 +157,7 @@ export function buildPerformance(
     netRevenueThisYear: netRevenueByMonth ? netRevenueByMonth.reduce((s, b) => s + b.value, 0) : null,
     netSalesRows,
     netSalesThisYear,
+    netSalesByMonth: netSalesRows ? monthly(netSalesRows.map((r) => ({ date: r.opportunity.wonDate!, value: r.amount }))) : null,
     netSalesGrowth: netSalesThisYear !== null && lastYear > 0 && yearOf(asOf) === year ? { percent: ((netSalesThisYear - lastYear) / lastYear) * 100, lastYear, asOf } : null,
     monthClosing: opportunities
       .filter((o) => o.stageName === "Closed Won" && (o.probability === null || o.probability > 0) && yearOf(o.wonDate) === year && o.wonDate!.getUTCMonth() === month)

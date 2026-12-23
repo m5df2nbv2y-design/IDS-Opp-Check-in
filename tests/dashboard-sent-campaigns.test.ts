@@ -41,6 +41,10 @@ describe("dashboard layout", () => {
     const html = await render();
     for (const heading of ["Pipeline", "Check-ins", "Partners", "Markets", "Where to focus", "Target markets", "Pipeline by stage", "Recent campaigns"]) expect(html).toContain(heading);
     expect(html).toContain("Spring Check-In");
+    // Sales and markets first, running the check-ins below (Josh, 22 Dec 2026).
+    const order = ["Open pipeline", "Pipeline by stage", "Where to focus", ">Operations<", "Check-ins ·", "Recent campaigns"].map((text) => html.indexOf(text));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    for (const status of ["needs_focus", "stale", "needs_attention"]) expect(html).toContain(`/admin/campaigns?status=${status}#queue`);
     expect(html).not.toContain("Your opportunity queue");
     // Moved forward says what it counts (Josh, 17 Dec 2026).
     expect(html).toContain("Contact moved it to a later stage (e.g. Proposal → Negotiation)");
